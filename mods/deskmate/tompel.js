@@ -1,0 +1,93 @@
+// What Tompel does from moment to moment, worked out from the agents, the time and the
+// person's settings only. Nothing here touches the screen, so tests can run it directly
+// (tests/tompel.test.mjs). The dock draws whatever `decide` returns.
+//
+// The rules, in order:
+//   1. Do not disturb: he curls up in the corner. Everything still goes in his notes.
+//   2. An agent is blocked (needs you): he goes to its space's tile. The longer it waits, the
+//      louder he gets, if the person allows it: alert, then grumpy (2 minutes), then swatting
+//      at the tile (10 minutes).
+//   3. An agent finished while you weren't looking: he goes to its tile, pleased.
+//   4. Agents are working: he sits by the space you're in and watches them work, his eyes darting
+//      faster the more are busy.
+//   5. Agents are open but idle: he sits by your space; idle antics, if allowed.
+//   6. Nothing runs: he naps.
+// He never does anything to your work on his own. Every action is one the person chose.
+
+export const MEOW_AFTER = 2 * 60 * 1000;
+export const SWAT_AFTER = 10 * 60 * 1000;
+
+/** The idle antics, and how long each lasts. */
+export const ANTICS = { wash: 2600, yawn: 1800, "look-left": 1600, "look-right": 1600, "look-down": 1400, knead: 2400 };
+
+/** A key that names one state of one agent, so dismissing it lasts until the state changes. */
+export const key = (a) => `${a.address}:${a.status}:${a.since ?? 0}`;
+
+/**
+ * @param {object} s
+ * @param {Array} s.agents     agents() from Herdr
+ * @param {Array} s.spaces     spaces() from Herdr
+ * @param {boolean} s.quiet    do not disturb
+ * @param {object} s.options   the layout's options (balloons, escalate, ...)
+ * @param {number} s.now       epoch milliseconds
+ * @param {string[]} s.dismissed  keys the person waved away
+ * @returns {{ spot: string, pose: string, agent: object|null, level: number, balloon: boolean, pace: number }}
+ *   spot: a space id, or "corner"; pace: ms per glance while he watches agents work, 0 when he isn't.
+ */
+export function decide({ agents, spaces, quiet, options, now, dismissed = [] }) {
+  const shown = spaces.find((s) => s.active)?.id ?? spaces[0]?.id ?? "corner";
+  const away = agents.filter((a) => !a.focused && !dismissed.includes(key(a)));
+  const speaks = options.balloons !== "never";
+
+  if (quiet) return { spot: "corner", pose: "sleep", agent: null, level: 0, balloon: false, pace: 0 };
+
+  const blocked = away.filter((a) => a.status === "blocked").sort((a, b) => (a.since ?? now) - (b.since ?? now));
+  if (blocked.length) {
+    const agent = blocked[0];
+    const waited = now - (agent.since ?? now);
+    const level = !options.escalate ? 0 : waited >= SWAT_AFTER ? 2 : waited >= MEOW_AFTER ? 1 : 0;
+    return { spot: agent.space, pose: ["alert", "grumpy", "swat"][level], agent, level, balloon: speaks, pace: 0 };
+  }
+
+  const done = away.filter((a) => a.status === "done").sort((a, b) => (b.since ?? 0) - (a.since ?? 0));
+  if (done.length) return { spot: done[0].space, pose: "happy", agent: done[0], level: 0, balloon: speaks, pace: 0 };
+
+  const working = agents.filter((a) => a.status === "working").length;
+  if (working) {
+    // One agent: a calm 520 ms a step; each more, 80 ms quicker, down to 200.
+    return { spot: shown, pose: "watch", agent: null, level: 0, balloon: false, pace: Math.max(350, 900 - 110 * (working - 1)) };
+  }
+  if (agents.length) return { spot: shown, pose: "rest", agent: null, level: 0, balloon: false, pace: 0 };
+  return { spot: shown, pose: "sleep", agent: null, level: 0, balloon: false, pace: 0 };
+}
+
+/** What changed between two agent lists that's worth a line in Tompel's notes. */
+export function changes(before, after) {
+  const was = new Map(before.map((a) => [a.address, a.status]));
+  const out = [];
+  for (const a of after) {
+    const old = was.get(a.address);
+    if (old === a.status) continue;
+    const who = `${a.program?.name ?? a.app ?? "An agent"} in ${a.space_name}`;
+    if (a.status === "blocked") out.push({ text: `${who} needed you.`, kind: "blocked", agent: a });
+    else if (a.status === "done") out.push({ text: `${who} finished.`, kind: "done", agent: a });
+    else if (a.status === "working" && old !== undefined) out.push({ text: `${who} got to work.`, kind: "working", agent: a });
+  }
+  const now = new Set(after.map((a) => a.address));
+  for (const a of before) if (!now.has(a.address)) out.push({ text: `${a.program?.name ?? "An agent"} in ${a.space_name} left.`, kind: "info", agent: a });
+  return out;
+}
+
+/** What Tompel says in his balloon about an agent. */
+export function line(agent, level = 0) {
+  const who = agent.program?.name ?? agent.app ?? "Your agent";
+  const where = agent.tab_name && agent.tab_name !== String(agent.tab_index) ? `${agent.space_name} › ${agent.tab_name}` : agent.space_name;
+  if (agent.status === "blocked") {
+    return [
+      `${who} in ${where} is waiting for you.`,
+      `${who} in ${where} is still waiting. Tompel has opinions about this.`,
+      `${who} in ${where} has waited ten minutes. Tompel is taking matters into his own paws.`,
+    ][level];
+  }
+  return `${who} in ${where} finished.`;
+}
