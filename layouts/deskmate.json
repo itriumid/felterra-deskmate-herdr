@@ -1,0 +1,107 @@
+{
+  "id": "root",
+  "title": "Deskmate",
+  "type": "column",
+  "titlebar": "none",
+  "traffic_lights": [12, 10],
+  "theme": { "light": "deskmate-light", "dark": "deskmate" },
+  "ui_font": "Itrium Pixel",
+  "terminal_padding": [10, 6],
+  "toast": "deskmate",
+  "preview": "layouts/deskmate.svg",
+  "background": "canvas",
+  "children": [
+    {
+      "id": "topbar",
+      "type": "block",
+      "size": { "px": 30 },
+      "content": { "mod": "deskmate", "props": { "role": "topbar" } },
+      "window_drag": true
+    },
+    {
+      "id": "desk",
+      "type": "block",
+      "padding": [10, 12],
+      "background": "canvas",
+      "content": {
+        "tab": "active",
+        "pane": {
+          "gap": 10,
+          "radius": 0,
+          "lone": true,
+          "background": "background",
+          "border": { "width": 2, "color": "border" },
+          "focus": { "width": 2, "color": "accent" },
+          "veil": 0.25,
+          "header": {
+            "content": { "mod": "deskmate", "props": { "role": "pane" } },
+            "height": 24,
+            "position": "top",
+            "reveal": "always"
+          }
+        }
+      }
+    },
+    {
+      "id": "dock",
+      "type": "block",
+      "size": { "px": 108 },
+      "content": { "mod": "deskmate", "props": { "role": "dock" } }
+    }
+  ],
+  "options": {
+    "balloons": {
+      "kind": "choice",
+      "label": "Tompel speaks up",
+      "description": "When he shows a speech balloon. Whatever he doesn't say still goes in his notes.",
+      "default": "needed",
+      "choices": [
+        { "value": "needed", "label": "When you're needed" },
+        { "value": "always", "label": "For everything" },
+        { "value": "never", "label": "Never, body language only" }
+      ]
+    },
+    "escalate": {
+      "kind": "switch",
+      "label": "Tompel gets louder when an agent waits",
+      "description": "After 2 minutes he meows; after 10 he swats at its tile.",
+      "default": true
+    },
+    "confirm": {
+      "kind": "choice",
+      "label": "Tompel asks before",
+      "default": "processes",
+      "choices": [
+        { "value": "processes", "label": "Ending a program" },
+        { "value": "always", "label": "Any close" },
+        { "value": "never", "label": "Nothing" }
+      ]
+    },
+    "antics": {
+      "kind": "switch",
+      "label": "Idle antics",
+      "description": "Washing, yawning, looking around and kneading while nothing needs you. Never anything that moves your work.",
+      "default": true
+    },
+    "sounds": {
+      "kind": "switch",
+      "label": "Tompel's sounds",
+      "default": true
+    },
+    "size": {
+      "kind": "choice",
+      "label": "Tompel's size",
+      "default": "medium",
+      "choices": [
+        { "value": "small", "label": "Small" },
+        { "value": "medium", "label": "Medium" },
+        { "value": "large", "label": "Large" }
+      ],
+      "set": {
+        "small": { "dock": { "size": { "px": 92 } } },
+        "medium": { "dock": { "size": { "px": 108 } } },
+        "large": { "dock": { "size": { "px": 128 } } }
+      }
+    }
+  }
+}
