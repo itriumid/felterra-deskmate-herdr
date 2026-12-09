@@ -1,0 +1,93 @@
+# Felterra: Deskmate for Herdr
+
+Tompel, from [Felterra: Tall Order](https://itrium.itch.io/felterra-tall-order), moves into
+[Herdr](https://herdr.dev). Deskmate for Herdr is a layout and a mod: a top bar, a dock of your
+spaces and tabs, pixel title bars on every terminal, and Tompel on the dock's ledge, keeping an eye
+on your agents so you don't have to.
+
+It's the bigger sibling of [Felterra: Deskmate](https://github.com/itriumid/felterra-deskmate),
+the desktop companion. That one stomps along when you type; this one watches what your agents are
+doing.
+
+## What Tompel does
+
+- **Watches your agents work**, sitting by the space you're in, his eyes darting back and forth
+  faster the more of them are busy.
+- **Walks to the space that needs you** when an agent is blocked, and gets louder the longer it
+  waits: he looks up at once, meows after two minutes, and swats at the tile after ten (escalation
+  can be switched off).
+- **Sits up, pleased, when an agent finishes**, until you look at it or tell him thanks.
+- **Speaks only when you're needed.** Balloons can also be set to always or never.
+- **Asks before anything destructive**, like closing a terminal with something still running in it.
+  That's configurable too.
+- **Keeps notes** of everything that happened while you looked away: Tompel's notes, in the dock.
+- **Do not disturb** curls him up in the corner. Nothing pings; the notes still fill up.
+- **A focus timer** in the top bar (15, 25 or 50 minutes). When it rings he yawns, stretches and
+  suggests a break.
+- **Idle antics** when nothing's going on: washing, looking about, kneading. None of them ever
+  touches your work.
+- Click him to pet him, or for his menu.
+
+Everything happens the moment you ask for it; Tompel catches up afterward. He never slows you down.
+
+## The games
+
+Something to do while agents work, from the Games button in the dock or the Deskmate menu. Each
+opens in its own small window.
+
+- **Peat Patrol**: the forest floor hides smoldering peat. Dig the safe ground, dam the drains.
+- **Market Day**: a patience game. Trade cards one up or one down until every stall is sold out.
+- **Firefly Catch**: thirty seconds of fireflies. If an agent finishes or needs you mid-game, the
+  fireflies fly home and the game tells you why.
+- **Rooftop Hop**: Tompel hops the bamboo poles across the village roofs at dusk.
+- **The Elder's Machine**: the Elder's pinball table. The Great Tiger is a bumper; spell T-O-M-P-E-L
+  at the shrine for a bonus.
+
+## Settings
+
+All in Herdr's Settings › Look while the layout is on: balloons (when needed, always, never),
+escalation, confirmations (only when something's running, always, never), idle antics, sounds,
+and Tompel's size (small, medium, large). Light and dark switch from the top bar; right-click there
+to follow the system again.
+
+It works on tall screens as well as wide ones: the dock wraps its tiles and the panes follow
+Herdr's own layout.
+
+## Install
+
+From [herdr.dev](https://herdr.dev), or from this repository:
+
+```sh
+git clone https://github.com/itriumid/felterra-deskmate-herdr
+cd felterra-deskmate-herdr
+./tools/install.sh          # links into ~/.config/herdr-app; --copy to copy instead
+```
+
+Then pick Deskmate in Settings › Look.
+
+## Privacy
+
+The same promise as Deskmate: Tompel knows *that* something happened, never *what* you typed. Herdr
+doesn't hand keystrokes to mods, and this one doesn't ask. It reads agent states, space and tab
+names, and the settings above, and sends nothing anywhere.
+
+## Developing
+
+```sh
+npm test                    # Tompel's decisions and the themes' contrast
+npm run font                # rebuilds the Itrium Pixel TTF from ../pixel-font
+npm run art                 # redraws Tompel's frames from ../felterra-deskmate
+herdr-app check mods/deskmate
+```
+
+The font and the art are generated from sibling checkouts of
+[pixel-font](https://github.com/itriumid/pixel-font) and
+[felterra-deskmate](https://github.com/itriumid/felterra-deskmate), and the results are committed,
+so installing needs neither. Both tools are reproducible: the same sources give the same bytes.
+
+## License
+
+The code is GPL-3.0, like Deskmate (see [`LICENSE`](LICENSE)). Itrium Pixel is under the SIL Open
+Font License 1.1 with the Reserved Font Name "Itrium" (see
+[`mods/deskmate/fonts/LICENSE-ItriumPixel.txt`](mods/deskmate/fonts/LICENSE-ItriumPixel.txt)).
+Tompel and Felterra are Itrium's.

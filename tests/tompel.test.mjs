@@ -1,0 +1,86 @@
+// Tompel's decisions (mods/deskmate/tompel.js), without Herdr or a screen.
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import { decide, changes, line, key, MEOW_AFTER, SWAT_AFTER } from "../mods/deskmate/tompel.js";
+
+const NOW = 1_000_000_000;
+const options = { balloons: "needed", escalate: true };
+const spaces = [
+  { id: "s1", active: true },
+  { id: "s2", active: false },
+];
+const agent = (o) => ({ address: "t1", space: "s2", space_name: "website", tab_name: "1", tab_index: 1, status: "idle", since: NOW, focused: false, program: { name: "Claude Code" }, ...o });
+const run = (agents, extra = {}) => decide({ agents, spaces, quiet: false, options, now: NOW, ...extra });
+
+test("he naps when nothing runs", () => {
+  assert.equal(run([]).pose, "sleep");
+  assert.equal(run([]).spot, "s1");
+});
+
+test("he sits by the shown space while agents idle", () => {
+  const d = run([agent({ status: "idle" })]);
+  assert.equal(d.pose, "rest");
+  assert.equal(d.spot, "s1");
+});
+
+test("he watches agents work, glancing faster the more are busy, never faster than 350 ms", () => {
+  assert.equal(run([agent({ status: "working" })]).pose, "watch");
+  assert.equal(run([agent({ status: "working" })]).pace, 900);
+  assert.equal(run([agent({ status: "working" }), agent({ address: "t2", status: "working" })]).pace, 790);
+  const many = Array.from({ length: 9 }, (_, i) => agent({ address: `t${i}`, status: "working" }));
+  assert.equal(run(many).pace, 350);
+});
+
+test("a blocked agent takes him to its space, and he gets louder as it waits", () => {
+  assert.deepEqual([run([agent({ status: "blocked" })]).spot, run([agent({ status: "blocked" })]).pose], ["s2", "alert"]);
+  assert.equal(run([agent({ status: "blocked", since: NOW - MEOW_AFTER })]).pose, "grumpy");
+  assert.equal(run([agent({ status: "blocked", since: NOW - SWAT_AFTER })]).pose, "swat");
+  assert.equal(run([agent({ status: "blocked", since: NOW - SWAT_AFTER })]).level, 2);
+});
+
+test("with escalation off he stays at the first level", () => {
+  const d = decide({ agents: [agent({ status: "blocked", since: NOW - SWAT_AFTER })], spaces, quiet: false, options: { ...options, escalate: false }, now: NOW });
+  assert.equal(d.pose, "alert");
+});
+
+test("the oldest blocked agent comes first, before anything done", () => {
+  const d = run([agent({ address: "t2", status: "done", space: "s1" }), agent({ address: "t3", status: "blocked", since: NOW - 5 }), agent({ address: "t4", status: "blocked", since: NOW - 50 })]);
+  assert.equal(d.agent.address, "t4");
+});
+
+test("a finished agent pleases him; looking at it or dismissing it ends that", () => {
+  const done = agent({ status: "done" });
+  assert.equal(run([done]).pose, "happy");
+  assert.equal(run([{ ...done, focused: true }]).pose, "rest");
+  assert.equal(run([done], { dismissed: [key(done)] }).pose, "rest");
+});
+
+test("a dismissal lasts only while the agent stays in that state", () => {
+  const done = agent({ status: "done" });
+  const later = { ...done, since: NOW + 10 };
+  assert.equal(run([later], { dismissed: [key(done)] }).pose, "happy");
+});
+
+test("do not disturb curls him up in the corner, saying nothing", () => {
+  const d = run([agent({ status: "blocked" })], { quiet: true });
+  assert.deepEqual([d.spot, d.pose, d.balloon], ["corner", "sleep", false]);
+});
+
+test("balloons follow the setting", () => {
+  assert.equal(run([agent({ status: "blocked" })]).balloon, true);
+  const d = decide({ agents: [agent({ status: "blocked" })], spaces, quiet: false, options: { ...options, balloons: "never" }, now: NOW });
+  assert.equal(d.balloon, false);
+});
+
+test("notes record what changed", () => {
+  const before = [agent({ status: "working" }), agent({ address: "t2", status: "idle" })];
+  const after = [agent({ status: "done" }), agent({ address: "t3", status: "working" })];
+  const texts = changes(before, after).map((c) => c.text);
+  assert.deepEqual(texts, ["Claude Code in website finished.", "Claude Code in website left."]);
+});
+
+test("his lines name the agent and where it is", () => {
+  assert.equal(line(agent({ status: "blocked" })), "Claude Code in website is waiting for you.");
+  assert.equal(line(agent({ status: "blocked", tab_name: "fix login" }), 2).startsWith("Claude Code in website › fix login has waited ten minutes"), true);
+  assert.equal(line(agent({ status: "done" })), "Claude Code in website finished.");
+});
