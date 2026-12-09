@@ -1,0 +1,6 @@
+.DS_Store
+.handbook
+node_modules
+# Written by `herdr-app check` and `herdr-app types` for editors
+gpui-kit.d.ts
+jsconfig.json
