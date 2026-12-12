@@ -14,7 +14,7 @@ export function gameFrame(name, status, content) {
   const t = colors();
   const p = props() ?? {};
   const title = div()
-    .h(22)
+    .h(28)
     .flex()
     .items_center()
     .gap(8)
@@ -26,7 +26,7 @@ export function gameFrame(name, status, content) {
     .child(
       div()
         .id("game-close")
-        .w(22)
+        .w(28)
         .h_full()
         .flex()
         .items_center()

@@ -9,9 +9,14 @@ import { GAMES, gameWindow } from "./games/list.js";
 
 export const FONT = "Itrium Pixel";
 export const ASSETS = "mods/deskmate";
-/** Text sizes that land on whole pixels: the font is 11 px tall, so 11 and 22. */
-export const TEXT = 11;
-export const BIG = 22;
+/**
+ * Text sizes: the font is 11 px tall, so 16.5 is one and a half times its art and 33 is three
+ * times. On a Retina (2x) screen each font pixel lands on exactly 3 or 6 screen pixels, so the
+ * pixel edges stay sharp. LINE is the line height that goes with TEXT.
+ */
+export const TEXT = 16.5;
+export const BIG = 33;
+export const LINE = 20;
 
 /** The theme's colors, by name. */
 export const colors = () => theme();
@@ -51,7 +56,7 @@ export function fit(text, width, size = TEXT) {
 
 /** The root of every role: the font, text size and text color (the theme's, unless given). */
 export function root(el, color) {
-  return el.font_family(FONT).text_size(TEXT).line_height(`${LINE_HEIGHT + 2}px`).text_color(color ?? colors().foreground);
+  return el.font_family(FONT).text_size(TEXT).line_height(`${LINE}px`).text_color(color ?? colors().foreground);
 }
 
 const DAYS = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
@@ -92,11 +97,11 @@ export function panel(inner, o = {}) {
 /** A small pixel button: text or an icon, with a hover state. */
 export function button(id, label, onClick, o = {}) {
   const t = colors();
-  const w = o.w ?? Math.ceil(measure(label) + 12);
+  const w = o.w ?? Math.ceil(measure(label) + 16);
   return div()
     .id(id)
     .flex_none()
-    .h(o.h ?? 18)
+    .h(o.h ?? 24)
     .w(w)
     .flex()
     .items_center()

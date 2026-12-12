@@ -30,7 +30,7 @@ export default class Confirm {
           .flex_col()
           .gap(10)
           .flex_1()
-          .child(div().text_size(BIG).line_height("24px").child(p.title ?? "Sure?"))
+          .child(div().text_size(BIG).line_height("36px").child(p.title ?? "Sure?"))
           .child(div().text_color(t.muted).child(p.text ?? ""))
           .child(
             div()
@@ -44,7 +44,7 @@ export default class Confirm {
     return root(
       div()
         .id("confirm")
-        .w(380)
+        .w(480)
         .track_focus(this.focus)
         .on_key_down((e) => {
           if (e.keystroke === "enter") yes();

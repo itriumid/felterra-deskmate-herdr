@@ -2,10 +2,10 @@
 // drawing code so menus can list them without loading any game.
 
 export const GAMES = {
-  peat: { title: "Peat Patrol", blurb: "Find the smoldering peat. Dam the drains.", width: 316, height: 352 },
+  peat: { title: "Peat Patrol", blurb: "Find the smoldering peat. Dam the drains.", width: 316, height: 360 },
   fireflies: { title: "Firefly Catch", blurb: "Thirty seconds of fireflies. They fly home when your agent finishes.", width: 420, height: 330 },
   hop: { title: "Rooftop Hop", blurb: "Tompel hops the bamboo poles over the village at dusk.", width: 420, height: 380 },
-  market: { title: "Market Day", blurb: "Trade cards one up or one down. Clear the market stalls.", width: 470, height: 400 },
+  market: { title: "Market Day", blurb: "Trade cards one up or one down. Clear the market stalls.", width: 610, height: 500 },
   machine: { title: "The Elder's Machine", blurb: "The Elder's pinball table, with the Great Tiger as a bumper.", width: 360, height: 560 },
 };
 

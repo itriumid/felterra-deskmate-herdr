@@ -20,13 +20,13 @@ export default class Menu {
     const t = colors();
     const p = props() ?? {};
     const items = p.items ?? [];
-    const w = Math.max(140, ...items.map((i) => Math.ceil(measure(i.label ?? "") + 32)));
+    const w = Math.max(200, ...items.map((i) => Math.ceil(measure(i.label ?? "") + 32)));
     const rows = items.map((it, i) =>
       it.sep
         ? div().h(2).my(3).mx(4).bg(t.border)
         : div()
             .id(`item-${i}`)
-            .h(20)
+            .h(26)
             .px(10)
             .flex()
             .items_center()

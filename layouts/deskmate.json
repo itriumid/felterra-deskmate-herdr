@@ -14,7 +14,7 @@
     {
       "id": "topbar",
       "type": "block",
-      "size": { "px": 30 },
+      "size": { "px": 34 },
       "content": { "mod": "deskmate", "props": { "role": "topbar" } },
       "window_drag": true
     },
@@ -35,7 +35,7 @@
           "veil": 0.25,
           "header": {
             "content": { "mod": "deskmate", "props": { "role": "pane" } },
-            "height": 24,
+            "height": 28,
             "position": "top",
             "reveal": "always"
           }
@@ -45,7 +45,7 @@
     {
       "id": "dock",
       "type": "block",
-      "size": { "px": 108 },
+      "size": { "px": 128 },
       "content": { "mod": "deskmate", "props": { "role": "dock" } }
     }
   ],
@@ -98,9 +98,9 @@
         { "value": "large", "label": "Large" }
       ],
       "set": {
-        "small": { "dock": { "size": { "px": 92 } } },
-        "medium": { "dock": { "size": { "px": 108 } } },
-        "large": { "dock": { "size": { "px": 128 } } }
+        "small": { "dock": { "size": { "px": 112 } } },
+        "medium": { "dock": { "size": { "px": 128 } } },
+        "large": { "dock": { "size": { "px": 148 } } }
       }
     }
   }

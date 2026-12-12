@@ -100,7 +100,7 @@ export default class Fireflies {
             .items_center()
             .justify_center()
             .gap(10)
-            .child(div().text_size(BIG).line_height("24px").child(this.state === "over" ? `${this.caught} caught` : "Firefly Catch"))
+            .child(div().text_size(BIG).line_height("36px").child(this.state === "over" ? `${this.caught} caught` : "Firefly Catch"))
             .child(div().text_color(t.muted).child(this.why ?? "Click the fireflies before they fade."))
             .when(this.best > 0, (x) => x.child(div().text_color(t.muted).child(`Best: ${this.best}`)))
             .child(button("ff-go", this.state === "over" ? "Again" : "Start", (_e, cx) => this.start(cx), { primary: true })),

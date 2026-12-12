@@ -137,7 +137,7 @@ export default class Hop {
             .justify_center()
             .gap(10)
             .text_color("#f2f2f2")
-            .child(div().text_size(BIG).line_height("24px").child(this.state === "over" ? `${this.score} fireflies` : "Rooftop Hop"))
+            .child(div().text_size(BIG).line_height("36px").child(this.state === "over" ? `${this.score} fireflies` : "Rooftop Hop"))
             .child(div().child(this.state === "over" ? (this.score >= this.best && this.score > 0 ? "A new best. The village saw." : `Best: ${this.best}`) : "Click or press Space to hop."))
             .child(button("hop-go", this.state === "over" ? "Again" : "Start", (_e, cx) => this.start(cx), { primary: true })),
         ),

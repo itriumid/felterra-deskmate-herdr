@@ -17,8 +17,8 @@ const SUITS = [
   { name: "paws", color: (t) => t.ansi5 },
 ];
 const FACES = { 11: ["P", "Patch"], 12: ["G", "Granny Whiskers"], 13: ["E", "the Elder"] };
-const CARD_W = 52;
-const CARD_H = 70;
+const CARD_W = 72;
+const CARD_H = 96;
 
 const label = (r) => FACES[r]?.[0] ?? String(r);
 const neighbors = (a, b) => Math.abs(a - b) === 1 || Math.abs(a - b) === 12;
@@ -76,7 +76,7 @@ export default class Market {
       .when(Boolean(o.playable), (el) => el.cursor_pointer().hover((s) => s.bg(t.selected)))
       .when(Boolean(o.onClick), (el) => el.on_click((_e, cx) => { o.onClick(); cx.notify(); }))
       .when(Boolean(FACES[c.r]), (el) => el.tooltip(`${FACES[c.r][1]} of ${suit.name}`))
-      .child(o.covered ? div().child(`${label(c.r)} ${suit.name}`) : div().text_size(BIG).line_height("22px").child(label(c.r)))
+      .child(o.covered ? div().child(`${label(c.r)} ${suit.name}`) : div().text_size(BIG).line_height("34px").child(label(c.r)))
       .child(div().flex().justify_end().child(suit.name));
   }
 
@@ -86,14 +86,14 @@ export default class Market {
       div()
         .relative()
         .w(CARD_W)
-        .h(CARD_H + 4 * 14)
+        .h(CARD_H + 4 * 20)
         .children(
           s.map((c, k) => {
             const topCard = k === s.length - 1;
             const playable = topCard && !this.over && neighbors(c.r, this.top.r);
             return div()
               .absolute()
-              .top(k * 14)
+              .top(k * 20)
               .left(0)
               .child(this.card(c, `stall-${i}-${k}`, { covered: !topCard, playable, onClick: playable ? () => { this.basket.push(s.pop()); this.check(); } : null }));
           }),

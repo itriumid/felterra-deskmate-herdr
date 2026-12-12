@@ -129,7 +129,7 @@ export default class TopBar {
                 { sep: true },
                 ...gameItems(),
                 { sep: true },
-                { label: "Tompel's notes", act: { overlay: { mod: "deskmate", props: { role: "notes" }, kind: "window", key: "deskmate-notes", width: 360, height: 300 } } },
+                { label: "Tompel's notes", act: { overlay: { mod: "deskmate", props: { role: "notes" }, kind: "window", key: "deskmate-notes", width: 460, height: 380 } } },
                 { label: quiet() ? "Wake Tompel up" : "Do not disturb", act: { shared: ["deskmate.quiet", !quiet()] } },
                 { sep: true },
                 { label: "Settings…", act: { run: ["app.settings", { section: "look" }] } },

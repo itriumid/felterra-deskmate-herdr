@@ -18,7 +18,7 @@ export default class Notes {
       .items_center()
       .justify_between()
       .px(10)
-      .h(26)
+      .h(32)
       .bg(t.accent)
       .text_color(t.accent_foreground)
       .child("Tompel's notes")

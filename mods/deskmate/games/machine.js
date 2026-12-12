@@ -217,7 +217,7 @@ export default class Machine {
         .tooltip(b.name)
         .child(b.kind === "tiger" ? "o_O" : ""),
     );
-    const name = NAME.split("").map((c, i) => div().w(10).text_color(i < this.letters ? t.accent : t.dim).child(c));
+    const name = NAME.split("").map((c, i) => div().w(14).text_color(i < this.letters ? t.accent : t.dim).child(c));
     const table = div()
       .id("machine")
       .relative()
@@ -252,7 +252,7 @@ export default class Machine {
             .flex_col()
             .items_center()
             .gap(8)
-            .child(div().text_size(BIG).line_height("24px").child(this.state === "over" ? `${this.score}` : this.balls < 3 ? `${this.balls} balls left` : "The Elder's Machine"))
+            .child(div().text_size(BIG).line_height("36px").child(this.state === "over" ? `${this.score}` : this.balls < 3 ? `${this.balls} balls left` : "The Elder's Machine"))
             .child(div().text_color(t.muted).child(this.state === "over" ? `Best: ${this.best}` : "Z and / flip. Space launches."))
             .child(button("machine-go", this.state === "over" ? "Play again" : "Launch", (_e, cx) => this.launch(cx), { primary: true })),
         ),

@@ -12,11 +12,14 @@ import { agents, spaces, run, shared, setShared, setBadge, openOverlay, checking
 import { timer, startTimer, stopTimer, gameItems, colors, options, measure, fit, root, button, statusDot, tompelImage, tompelSize, sound, note, quiet, setQuiet, panel } from "./kit.js";
 import { decide, changes, line, key, ANTICS } from "./tompel.js";
 
-const TILE_H = 24;
+const TILE_H = 30;
+
+/** The right-click menu on a space or tab tile. A rename without a name makes Herdr ask for one. */
+const tileMenu = (items) => openOverlay({ mod: "deskmate", kind: "popup", at: "pointer", frame: "none", props: { role: "menu", items } });
 const GAP = 6;
 const PAD = 10;
 const WALK_SPEED = 0.32; // px per ms
-const BALLOON_W = 300;
+const BALLOON_W = 420;
 
 export default class Dock {
   init(_p, cx) {
@@ -64,23 +67,23 @@ export default class Dock {
     const list = spaces();
     const tiles = [];
     const narrow = width < 900;
-    const maxName = narrow ? 120 : 180;
+    const maxName = narrow ? 180 : 270;
     for (const s of list) {
       const name = fit(s.name, maxName);
-      const branch = !narrow && s.branch && s.branch !== s.name ? fit(s.branch, 110) : "";
+      const branch = !narrow && s.branch && s.branch !== s.name ? fit(s.branch, 165) : "";
       const w = 8 + 6 + 6 + measure(name) + (branch ? 8 + measure(branch) : 0) + 8;
       tiles.push({ kind: "space", id: s.id, space: s, name, branch, w: Math.ceil(w) });
     }
     const shown = list.find((s) => s.active);
     for (const t of shown?.tabs ?? []) {
-      const name = fit(t.name, narrow ? 80 : 140);
+      const name = fit(t.name, narrow ? 120 : 210);
       tiles.push({ kind: "tab", id: t.id, tab: t, name, w: Math.ceil(8 + (t.status ? 12 : 0) + measure(name) + 8) });
     }
-    tiles.push({ kind: "new", id: "new-tab", name: "+", w: 24 });
+    tiles.push({ kind: "new", id: "new-tab", name: "+", w: 30 });
     // Wrap into rows.
     const rows = [[]];
     let x = PAD;
-    const room = width - PAD * 2 - 110; // leave room for the games and notes buttons
+    const room = width - PAD * 2 - 150; // leave room for the games and notes buttons
     for (const t of tiles) {
       if (x + t.w > PAD + room && rows[rows.length - 1].length) {
         rows.push([]);
@@ -100,7 +103,7 @@ export default class Dock {
     const now = Date.now();
     const list = agents();
     const width = this.size.width || 1000;
-    const height = this.size.height || 108;
+    const height = this.size.height || 128;
     const { tiles, rows } = this.layout(width);
     const tilesTop = height - PAD / 2 - rows * (TILE_H + 4);
     const size = tompelSize();
@@ -213,7 +216,14 @@ export default class Dock {
         .border_color(on ? t.accent : "#00000000")
         .text_color(on ? t.foreground : t.muted)
         .hover((s) => s.bg(t.hover))
-        .on_click(() => run("tab.select", { id: x.tab.id }))
+        .tooltip("Double-click or right-click to rename")
+        .on_click((e) => run(e.click_count === 2 ? "tab.rename" : "tab.select", { id: x.tab.id }))
+        .on_mouse_down("right", (_e, cx) => {
+          cx.stop_propagation();
+          tileMenu([
+            { label: "Rename tab…", act: { run: ["tab.rename", { id: x.tab.id }] } },
+          ]);
+        })
         .when(Boolean(x.tab.status), (el) => el.child(statusDot(x.tab.status)))
         .child(x.name);
     }
@@ -238,20 +248,26 @@ export default class Dock {
       .h(TILE_H)
       .cursor_pointer()
       .when(wobble, (el) => el.loop("left", { from: x.x - 1, to: x.x + 1, period: 260 }))
-      .on_click(() => run("space.select", { id: s.id }));
+      .on_click((e) => run(e.click_count === 2 ? "space.rename" : "space.select", { id: s.id }))
+      .on_mouse_down("right", (_e, cx) => {
+        cx.stop_propagation();
+        tileMenu([
+          { label: "Rename space…", act: { run: ["space.rename", { id: s.id }] } },
+        ]);
+      });
   }
 
   notesButton(width, top) {
     return div()
       .absolute()
-      .left(width - PAD - 100)
+      .left(width - PAD - 140)
       .top(top)
       .flex()
       .gap(6)
       .child(
         button("games", "Games", () => openOverlay({ mod: "deskmate", kind: "popup", at: "pointer", frame: "none", props: { role: "menu", items: gameItems() } }), {
           tooltip: "Something to do while agents work",
-          w: 48,
+          w: 64,
           h: TILE_H,
         }),
       )
@@ -259,9 +275,9 @@ export default class Dock {
   }
 
   notesOnly(top) {
-    return button("notes", "Notes", () => openOverlay({ mod: "deskmate", props: { role: "notes" }, kind: "window", key: "deskmate-notes", width: 360, height: 300 }), {
+    return button("notes", "Notes", () => openOverlay({ mod: "deskmate", props: { role: "notes" }, kind: "window", key: "deskmate-notes", width: 460, height: 380 }), {
       tooltip: "What Tompel noticed",
-      w: 46,
+      w: 64,
       h: TILE_H,
     });
   }
@@ -310,7 +326,7 @@ export default class Dock {
   menuItems() {
     return [
       { label: "Pet Tompel", act: { shared: ["deskmate.pet", Date.now()] } },
-      { label: "What did I miss?", act: { overlay: { mod: "deskmate", props: { role: "notes" }, kind: "window", key: "deskmate-notes", width: 360, height: 300 } } },
+      { label: "What did I miss?", act: { overlay: { mod: "deskmate", props: { role: "notes" }, kind: "window", key: "deskmate-notes", width: 460, height: 380 } } },
       { label: quiet() ? "Wake Tompel up" : "Do not disturb", act: { shared: ["deskmate.quiet", !quiet()] } },
       { sep: true },
       { label: "Settings…", act: { run: ["app.settings", { section: "look" }] } },
@@ -349,7 +365,7 @@ export default class Dock {
     const w = Math.min(BALLOON_W, width - size - PAD * 4);
     const onRight = this.x < width / 2;
     const left = onRight ? this.x + size / 2 + 6 : this.x - size / 2 - 6 - w;
-    const top = Math.max(4, tilesTop - 4 - 58);
+    const top = Math.max(4, tilesTop - 4 - 80);
     const body = div()
       .flex()
       .flex_col()
