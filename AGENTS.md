@@ -69,7 +69,30 @@ reopened — and skip it otherwise.
 
 ## This repository
 
-_To be filled in._
+Deskmate for Herdr: a Herdr layout (`layouts/deskmate.json`), its mod (`mods/deskmate`) and two
+themes (`themes/`). There's no build step for the mod; Herdr loads the JavaScript as it is.
+
+- **Tompel's decisions live in `mods/deskmate/tompel.js`** and stay free of `herdr` and `gpui-kit`
+  imports, so `npm test` can run them under plain Node. Put new behavior there first, with a test.
+- **`mods/deskmate/fonts/ItriumPixel.ttf`, `metrics.js` and `img/tompel/` are generated.** Never
+  edit them by hand: change `tools/build-font.mjs` or `tools/render-tompel.mjs` and rerun
+  `npm run font` / `npm run art`, which read sibling checkouts of `pixel-font` and
+  `felterra-deskmate`. No submodules.
+- **Check a change in Herdr**: `./tools/install.sh` links this checkout into
+  `~/.config/herdr-app`, then `herdr-app check mods/deskmate` and `herdr-app status` (its
+  `errors`). Never restart someone's running Herdr, and switch layouts back when you're done.
+  Herdr doesn't notice a save through the links, so reload by touching the link itself:
+  `touch -h ~/.config/herdr-app/mods/deskmate` (or the theme or layout link you changed).
+- **Mods can't draw outside their own block or see keystrokes.** Tompel lives on the dock's ledge
+  and reads agent states, never terminal contents.
+- **Games use original names, rules and art only.** Inspiration from a genre is fine; recreating a
+  specific existing game is not.
+- **Felterra's lore rules apply**: Jogiboy is a villager, never a pet, no ownership words, and "the
+  Elder" is capitalized.
+- **The themes are generated too**, by `tools/build-themes.mjs` from `@itrium/palettes` (pinned
+  exactly). Never edit `themes/*.json` by hand: change the builder, or the package, and rerun
+  `npm run themes`; `tests/themes.test.mjs` fails when they drift.
+- **Text must pass `tests/contrast.test.mjs`.** New theme colors go through it.
 
 ## Itrium projects
 
