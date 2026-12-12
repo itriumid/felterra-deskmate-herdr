@@ -1,11 +1,12 @@
 // A popup menu: a list of items, each doing one thing (`act`): run a command, set shared state,
-// open an overlay, or start the focus timer. Separators are { sep: true }. Opened with
-// openOverlay({ props: { role: "menu", items } }); closes itself after a choice. It takes the
-// keyboard when it opens: Up and Down move, Enter chooses, Escape (Herdr's) closes.
+// open an overlay, start the focus timer, or close a tab or space. Separators are { sep: true }.
+// Opened with openOverlay({ props: { role: "menu", items } }); closes itself after a choice. It
+// takes the keyboard when it opens: Up and Down move, Enter chooses, Escape (Herdr's) closes.
 
 import { div } from "gpui-kit";
 import { props, run, setShared, openOverlay, closeOverlay } from "herdr";
 import { colors, root, panel, measure, startTimer } from "./kit.js";
+import { close } from "./closing.js";
 
 export function perform(act) {
   if (!act) return;
@@ -13,6 +14,7 @@ export function perform(act) {
   if (act.shared) setShared(act.shared[0], act.shared[1]);
   if (act.overlay) openOverlay(act.overlay);
   if (act.timer) startTimer(act.timer);
+  if (act.close) close(act.close[0], act.close[1]);
 }
 
 export default class Menu {

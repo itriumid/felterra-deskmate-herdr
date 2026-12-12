@@ -15,7 +15,10 @@ import { decide, changes, line, key, withSince, ANTICS } from "./tompel.js";
 
 const TILE_H = 30;
 
-/** The right-click menu on a space or tab tile. A rename without a name makes Herdr ask for one. */
+/**
+ * The right-click menu on a space or tab tile: rename (Herdr asks for the name) or close (Tompel
+ * asks first, as for a pane).
+ */
 const tileMenu = (items) => openOverlay({ mod: "deskmate", kind: "popup", at: "pointer", frame: "none", props: { role: "menu", items } });
 const GAP = 6;
 const PAD = 10;
@@ -261,12 +264,14 @@ export default class Dock {
         .border_color(on ? accentLine() : "#00000000")
         .text_color(on ? t.foreground : t.muted)
         .hover((s) => s.bg(t.hover))
-        .tooltip("Double-click or right-click to rename")
+        .tooltip("Double-click to rename, right-click to rename or close")
         .on_click((e) => run(e.click_count === 2 ? "tab.rename" : "tab.select", { id: x.tab.id }))
         .on_mouse_down("right", (_e, cx) => {
           cx.stop_propagation();
           tileMenu([
             { label: "Rename tab…", act: { run: ["tab.rename", { id: x.tab.id }] } },
+            { sep: true },
+            { label: "Close tab", act: { close: ["tab", x.tab.id] } },
           ]);
         })
         .when(hasDot(x.tab.status), (el) => el.child(statusDot(x.tab.status)))
@@ -298,6 +303,8 @@ export default class Dock {
         cx.stop_propagation();
         tileMenu([
           { label: "Rename space…", act: { run: ["space.rename", { id: s.id }] } },
+          { sep: true },
+          { label: "Close space", act: { close: ["space", s.id] } },
         ]);
       });
   }

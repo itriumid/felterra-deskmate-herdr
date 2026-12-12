@@ -1,7 +1,7 @@
 // Tompel's decisions (mods/deskmate/tompel.js), without Herdr or a screen.
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { decide, changes, line, key, MEOW_AFTER, SWAT_AFTER } from "../mods/deskmate/tompel.js";
+import { decide, changes, line, key, closing, MEOW_AFTER, SWAT_AFTER } from "../mods/deskmate/tompel.js";
 
 const NOW = 1_000_000_000;
 const options = { balloons: "needed", escalate: true };
@@ -94,4 +94,17 @@ test("a state with no since still escalates and gets its own key each time", asy
   withSince([agent({ status: "working", since: null })], seen, NOW);
   const again = withSince([blocked], seen, NOW)[0];
   assert.notEqual(key(first), key(again));
+});
+
+test("closing a tab or space asks when something still runs, per the setting", () => {
+  const busy = closing({ kind: "space", name: "website", running: ["Claude Code", "nvim", "Claude Code"], confirm: "processes" });
+  assert.equal(busy.ask, true);
+  assert.equal(busy.title, "Close the space website?");
+  assert.equal(busy.text, "Claude Code and nvim are still running in it. Closing ends them.");
+  const idle = closing({ kind: "tab", name: "4", running: [], confirm: "processes" });
+  assert.equal(idle.ask, false);
+  assert.equal(idle.text, "The tab goes away.");
+  assert.equal(closing({ kind: "tab", name: "4", running: [], confirm: "always" }).ask, true);
+  assert.equal(closing({ kind: "tab", name: "4", running: ["nvim"], confirm: "never" }).ask, false);
+  assert.equal(closing({ kind: "tab", name: "4", running: ["nvim"], confirm: "processes" }).text, "nvim is still running in it. Closing ends it.");
 });

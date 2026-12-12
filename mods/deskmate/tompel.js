@@ -109,3 +109,23 @@ export function line(agent, level = 0) {
   }
   return `${who} in ${where} finished.`;
 }
+
+/** "A", "A and B", "A, B and C". */
+const listed = (names) => (names.length < 2 ? names.join("") : `${names.slice(0, -1).join(", ")} and ${names.at(-1)}`);
+
+/**
+ * Whether to ask before closing a tab or space, and what to say. `running`: the programs still
+ * running in it (not shells), by name; `confirm`: the layout's confirmations setting
+ * ("processes", "always" or "never").
+ * @returns {{ ask: boolean, title: string, text: string }}
+ */
+export function closing({ kind, name, running, confirm }) {
+  const names = [...new Set(running)];
+  const ask = confirm === "always" || (confirm === "processes" && names.length > 0);
+  const text = names.length
+    ? `${listed(names)} ${names.length === 1 ? "is" : "are"} still running in it. Closing ends ${names.length === 1 ? "it" : "them"}.`
+    : kind === "space"
+      ? "The space and its tabs go away."
+      : "The tab goes away.";
+  return { ask, title: `Close ${kind === "space" ? "the space" : "the tab"} ${name}?`, text };
+}
