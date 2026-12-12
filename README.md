@@ -98,7 +98,7 @@ Then pick Deskmate in Settings › Look.
 
 The same promise as Deskmate: Tompel knows _that_ something happened, never _what_ you typed. Herdr
 doesn't hand keystrokes to mods, and this one doesn't ask. It reads agent states, space and tab
-names, and the settings above, and sends nothing anywhere.
+names, the branches Herdr shows on tabs, and the settings above, and sends nothing anywhere.
 
 The top bar's meters are the one place it runs programs, and only the ones you switch on: macOS's
 own `top` for the processor, `vm_stat` and `sysctl` for memory, `df` for storage and `pmset` for
