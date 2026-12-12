@@ -19,8 +19,15 @@ Top to bottom, in one column, in the Itrium Pixel font at 16.5 px with 20 px lin
   "• Deskmate" (the dot in `accent`), then where you are, "space › tab", in `muted`, cut with an
   ellipsis. Right: the agent board, only the statuses that have agents ("• 2 working",
   "! 1 need you", "✓ 1 done", each glyph in its status color), then "Focus" (or "Focus 12m" while
-  the timer runs, or "Break time"), "Do not disturb" when it's on, "Dark" or "Light", the date
-  ("Sat 12 Dec", `muted`) and the time ("1:26 PM").
+  the timer runs, or "Break time"), "Do not disturb" when it's on, the meters, "Dark" or "Light",
+  the date ("Sat 12 Dec", `muted`) and the time ("1:26 PM"). Every part but the menu has a switch
+  in the settings.
+- **The meters** (macOS only, each off until switched on), in this order: "CPU", "Memory",
+  "Storage" and "Battery" ("Charging" while it charges), the label in `muted` and the number
+  ("23%") in `foreground`. As bars, a 30 × 10 bar with a 2 px `muted` outline sits between them,
+  filled in `accent` to the percent. A meter at 90% or more, or a battery at 20% or less off the
+  charger, turns its number and fill `blocked`. Each has a tooltip: "8.4 GB of 17 GB in use",
+  "300 GB of 494 GB used", "On battery, 5:39 left", "The processors are 8% busy".
 - **The desk** (padding 10 × 12, the `canvas` color): the shown tab's panes, 10 px apart, square
   corners, a 2 px `border` outline and a 2 px `ring` outline on the focused one; unfocused panes are
   veiled at 0.25. Each pane has a 28 px title bar, always shown: the program's icon and title
@@ -79,6 +86,13 @@ way he walks. He never does anything to your work on his own.
   disturb, Settings… (Herdr's Look section) and Other layouts. The board's items go to the next
   agent in that state, wrapping. "Dark" / "Light" switches the appearance by writing
   `appearance` to Herdr's `settings.json`; right-click lets it follow the system again.
+- **The top bar's settings** (in Settings › Look, after Tompel's): a switch each for where you
+  are, the agent board, the focus timer, the light and dark switch, the date and the time (all
+  on), and for the processor, memory, storage and battery meters (all off); the date as
+  "Sat 12 Dec", "12 Dec" or "2026-12-12"; the time as "1:34 PM" or "13:34", which Tompel's notes
+  follow too; meters as text or bars; and how often the processor and memory refresh (2, 5 or 15
+  seconds). Storage and the battery refresh once a minute. Meters read only while the window is
+  on screen, and one read at a time each.
 - **Focus**: 15, 25 or 50 minutes. When it rings he chirps, yawns, notes it, and his balloon says
   to stretch, drink some water and look out a window, with "Taking a break" and "5 more minutes".
 - **Tiles**: click to show; double-click to rename; right-click to rename or close. "+" opens a
@@ -116,12 +130,21 @@ way he walks. He never does anything to your work on his own.
 - **`herdr` functions**: `agents`, `spaces`, `panes`, `run` (`agent.focus`, `space.*`, `tab.*`,
   `pane.split`, `pane.zoom`, `pane.close`, `app.settings`, `layout.switch`), `openOverlay`,
   `closeOverlay`, `shared` and `setShared` (keys `deskmate.notes`, `deskmate.quiet`,
-  `deskmate.dismissed`, `deskmate.timer`, `deskmate.pet`, `deskmate.did`), `setBadge`,
+  `deskmate.dismissed`, `deskmate.timer`, `deskmate.pet`, `deskmate.did`), `exec` (the meters
+  only), `setBadge`,
   `playSound` (Herdr's own `blocked` and `done` sounds), `theme`, `settings`, `layoutOptions`,
   `props`, `window`, `home`, `appHome`, `readTextFile`, `writeTextFile` and `checking`.
 - **What it touches outside its folder**: it reads and writes `settings.json` in Herdr's home,
-  only the `appearance` key, when you switch light and dark. It reaches no network, runs no
-  programs and reads no terminal contents or keystrokes.
+  only the `appearance` key, when you switch light and dark. The top bar's meters, each only
+  when switched on, run macOS's `top -l 2 -n 0 -s 1` (processor), `vm_stat` and
+  `sysctl -n hw.memsize` (memory), `df -k /System/Volumes/Data` (storage) and `pmset -g batt`
+  (battery). It reaches no network and reads no terminal contents or keystrokes.
+- **The meters' arithmetic** lives in `system.js` (`parseCpu`, `parseMemory`, `parseStorage`,
+  `parseBattery`, `formatClock`, `formatDate`), free of `herdr` imports, so `npm test` runs it on
+  recorded output. Memory used is app memory (anonymous pages less purgeable ones) plus wired
+  memory plus what the compressor occupies, as Activity Monitor counts it; storage used is the
+  disk's size less what's free for all its volumes, as Finder counts it; the processor's load is
+  100 less the idle share of `top`'s second sample (the first counts from boot).
 - **Art**: Tompel's 18 poses as PNGs in `img/tompel/` (each with a right-facing `-r` copy):
   alert, blink, grumpy, happy, knead, look-down, look-left, look-right, rest, sleep, stomp-left,
   stomp-right, swat, wash, watch-left, watch-right and yawn, drawn by `tools/render-tompel.mjs`
@@ -165,4 +188,6 @@ way he walks. He never does anything to your work on his own.
   shows it; after 2 minutes he meows once, after 10 he swats and the tile wobbles.
 - An agent that finishes elsewhere makes him walk over, pleased, and adds a line to his notes.
 - With no agents he naps; with do not disturb he curls up in the corner and only takes notes.
+- With every top bar switch off, only the menu shows; with the meters on, their numbers match
+  Activity Monitor and Finder within a few percent, and switching one off stops its tool.
 - Closing a pane that runs a program asks first, and each of the five games opens and plays.

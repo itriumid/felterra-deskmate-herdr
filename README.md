@@ -50,6 +50,14 @@ escalation, confirmations (only when something's running, always, never), idle a
 and Tompel's size (small, medium, large). Light and dark switch from the top bar; right-click there
 to follow the system again.
 
+The top bar is yours to arrange too. Each part of it but the menu can be switched off: where you
+are, the agent board, the focus timer, the light and dark switch, the date and the time. The date
+reads "Sat 12 Dec", "12 Dec" or "2026-12-12", the time "1:34 PM" or "13:34". On a Mac it can also
+show the processor's load, memory and storage in use, and the battery, as text ("CPU 23%") or as
+small bars with the number. Those four start switched off; the processor and memory refresh every
+2, 5 or 15 seconds, storage and the battery once a minute, and only while the window is on screen.
+A meter nearly full, or a battery at 20% off the charger, turns rose.
+
 It works on tall screens as well as wide ones: the dock keeps to one row, the names shorten, and
 the spaces and tabs that don't fit wait behind a "more" tile. The panes follow Herdr's own layout.
 
@@ -86,6 +94,11 @@ Then pick Deskmate in Settings › Look.
 The same promise as Deskmate: Tompel knows *that* something happened, never *what* you typed. Herdr
 doesn't hand keystrokes to mods, and this one doesn't ask. It reads agent states, space and tab
 names, and the settings above, and sends nothing anywhere.
+
+The top bar's meters are the one place it runs programs, and only the ones you switch on: macOS's
+own `top` for the processor, `vm_stat` and `sysctl` for memory, `df` for storage and `pmset` for
+the battery. What they report stays in the window. With the meters off, as they start, it runs
+nothing.
 
 ## Developing
 

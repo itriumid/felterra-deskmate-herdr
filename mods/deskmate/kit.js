@@ -6,6 +6,7 @@ import { div, image } from "gpui-kit";
 import { theme, layoutOptions, settings, shared, setShared, playSound, openOverlay } from "herdr";
 import { ADVANCES, SPACE, LINE_HEIGHT } from "./metrics.js";
 import { ACCENT_EDGE } from "./palette.js";
+import { formatClock, formatDate } from "./system.js";
 import { GAMES, gameWindow } from "./games/list.js";
 
 export const FONT = "Itrium Pixel";
@@ -39,6 +40,21 @@ export function options() {
     antics: o.antics ?? true,
     sounds: o.sounds ?? true,
     size: o.size ?? "medium",
+    // The top bar: what it shows, and how.
+    show_place: o.show_place ?? true,
+    show_agents: o.show_agents ?? true,
+    show_focus: o.show_focus ?? true,
+    show_appearance: o.show_appearance ?? true,
+    show_date: o.show_date ?? true,
+    date_format: o.date_format ?? "weekday",
+    show_time: o.show_time ?? true,
+    clock: o.clock ?? "12",
+    show_cpu: o.show_cpu ?? false,
+    show_memory: o.show_memory ?? false,
+    show_storage: o.show_storage ?? false,
+    show_battery: o.show_battery ?? false,
+    meters: o.meters ?? "text",
+    refresh: o.refresh ?? "5",
   };
 }
 export const dark = () => Boolean(settings()?.dark);
@@ -68,15 +84,10 @@ export function root(el, color) {
   return el.font_family(FONT).text_size(TEXT).line_height(`${LINE}px`).text_color(color ?? colors().foreground);
 }
 
-const DAYS = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
-const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
-/** "4:05 PM": the runtime ignores toLocaleTimeString's options, so it's spelled out here. */
-export function clock(d) {
-  const h = d.getHours() % 12 || 12;
-  return `${h}:${String(d.getMinutes()).padStart(2, "0")} ${d.getHours() < 12 ? "AM" : "PM"}`;
-}
-/** "Wed 9 Dec". */
-export const day = (d) => `${DAYS[d.getDay()]} ${d.getDate()} ${MONTHS[d.getMonth()]}`;
+/** The time as the person chose: "1:34 PM" or "13:34". */
+export const clock = (d) => formatClock(d, options().clock);
+/** The date as the person chose: "Sat 12 Dec", "12 Dec" or "2026-12-12". */
+export const day = (d) => formatDate(d, options().date_format);
 
 /**
  * A pixel panel: a 2 px outline, a 1 px highlight inside its top edge, and a hard 3 px shadow
