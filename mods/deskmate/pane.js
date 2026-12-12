@@ -4,8 +4,8 @@
 // if the person wants him to).
 
 import { div, image, svg } from "gpui-kit";
-import { panes, props, run, openOverlay, home, setShared } from "herdr";
-import { colors, root, fit, measure, statusDot, options, tompelImage, onDeep } from "./kit.js";
+import { panes, props, run, home, setShared } from "herdr";
+import { colors, root, fit, measure, statusDot, options, tompelImage, onDeep, confirmDialog } from "./kit.js";
 
 export function where(cwd) {
   if (!cwd) return "";
@@ -33,18 +33,12 @@ export function closePane(p) {
     setShared("deskmate.did", { pose: "swat", at: Date.now() });
     return;
   }
-  openOverlay({
-    mod: "deskmate",
-    kind: "dialog",
-    frame: "none",
-    props: {
-      role: "confirm",
-      title: `Close ${p.program?.name ?? "this window"}?`,
-      text: program ? `It's still running in ${where(p.cwd) || "this window"}. Closing ends it.` : "The window goes away.",
-      command: "pane.close",
-      args: { pane: p.pane },
-      yes: "Close it",
-    },
+  confirmDialog({
+    title: `Close ${p.program?.name ?? "this window"}?`,
+    text: program ? `It's still running in ${where(p.cwd) || "this window"}. Closing ends it.` : "The window goes away.",
+    command: "pane.close",
+    args: { pane: p.pane },
+    yes: "Close it",
   });
 }
 

@@ -3,7 +3,7 @@
 
 import { div } from "gpui-kit";
 import { props, run, closeOverlay, setShared } from "herdr";
-import { colors, root, panel, button, tompelImage, BIG } from "./kit.js";
+import { colors, root, panel, button, tompelImage, BIG, CONFIRM_W } from "./kit.js";
 
 export default class Confirm {
   init(_p, cx) {
@@ -19,19 +19,23 @@ export default class Confirm {
       setShared("deskmate.did", { pose: "swat", at: Date.now() });
     };
     const no = () => closeOverlay(p.overlay);
+    // The words wrap beside Tompel: min_w(0) lets the column shrink to the dialog's width
+    // instead of growing to the length of its longest line and spilling past the edge.
     const body = div()
       .flex()
+      .w_full()
       .gap(12)
       .p(14)
-      .child(tompelImage(p.pose ?? "look-down", 76))
+      .child(tompelImage(p.pose ?? "look-down", 76).flex_none())
       .child(
         div()
           .flex()
           .flex_col()
           .gap(10)
           .flex_1()
-          .child(div().text_size(BIG).line_height("36px").child(p.title ?? "Sure?"))
-          .child(div().text_color(t.muted).child(p.text ?? ""))
+          .min_w(0)
+          .child(div().w_full().text_size(BIG).line_height("36px").child(p.title ?? "Sure?"))
+          .child(div().w_full().text_color(t.muted).child(p.text ?? ""))
           .child(
             div()
               .flex()
@@ -44,7 +48,7 @@ export default class Confirm {
     return root(
       div()
         .id("confirm")
-        .w(480)
+        .w(CONFIRM_W)
         .track_focus(this.focus)
         .on_key_down((e) => {
           if (e.keystroke === "enter") yes();

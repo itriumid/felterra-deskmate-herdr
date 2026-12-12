@@ -1,8 +1,8 @@
 // Closing a tab or a space from the dock, the way a pane closes from its title bar: Tompel asks
 // first when the confirmations setting says so (tompel.js decides), and swats once it's done.
 
-import { panes, spaces, run, openOverlay, setShared } from "herdr";
-import { options } from "./kit.js";
+import { panes, spaces, run, setShared } from "herdr";
+import { options, confirmDialog } from "./kit.js";
 import { closing } from "./tompel.js";
 
 /** The programs still running in these tabs, by name. Shells don't count. */
@@ -14,12 +14,7 @@ function ask(decision, command, args) {
     setShared("deskmate.did", { pose: "swat", at: Date.now() });
     return;
   }
-  openOverlay({
-    mod: "deskmate",
-    kind: "dialog",
-    frame: "none",
-    props: { role: "confirm", title: decision.title, text: decision.text, command, args, yes: "Close it" },
-  });
+  confirmDialog({ title: decision.title, text: decision.text, command, args, yes: "Close it" });
 }
 
 /** Closes the tab or space with this id (`kind`: "tab" or "space"), asking first if need be. */

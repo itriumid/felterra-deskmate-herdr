@@ -3,7 +3,7 @@
 // the themes are Rhodonite's (themes/deskmate*.json).
 
 import { div, image } from "gpui-kit";
-import { theme, layoutOptions, settings, shared, setShared, playSound } from "herdr";
+import { theme, layoutOptions, settings, shared, setShared, playSound, openOverlay } from "herdr";
 import { ADVANCES, SPACE, LINE_HEIGHT } from "./metrics.js";
 import { ACCENT_EDGE } from "./palette.js";
 import { GAMES, gameWindow } from "./games/list.js";
@@ -18,6 +18,14 @@ export const ASSETS = "mods/deskmate";
 export const TEXT = 16.5;
 export const BIG = 33;
 export const LINE = 20;
+
+/** How wide Tompel's confirmation is: his picture and two lines of words at 16.5 px. */
+export const CONFIRM_W = 480;
+/**
+ * Opens Tompel's confirmation (confirm.js) with `p` as its props: title, text, command, args,
+ * yes. Herdr's own dialog is narrower than the panel, so it's told the width (plus the shadow).
+ */
+export const confirmDialog = (p) => openOverlay({ mod: "deskmate", kind: "dialog", frame: "none", width: CONFIRM_W + 4, props: { role: "confirm", ...p } });
 
 /** The theme's colors, by name. */
 export const colors = () => theme();
