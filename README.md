@@ -74,7 +74,9 @@ names, and the settings above, and sends nothing anywhere.
 ## Developing
 
 ```sh
-npm test                    # Tompel's decisions and the themes' contrast
+npm install                 # @itrium/palettes, which the themes are built from
+npm test                    # Tompel's decisions, the themes' contrast, themes up to date
+npm run themes              # rewrites themes/ from @itrium/palettes
 npm run font                # rebuilds the Itrium Pixel TTF from ../pixel-font
 npm run art                 # redraws Tompel's frames from ../felterra-deskmate
 herdr-app check mods/deskmate
