@@ -1,7 +1,15 @@
 // Tompel's decisions (mods/deskmate/tompel.js), without Herdr or a screen.
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { decide, changes, line, key, closing, MEOW_AFTER, SWAT_AFTER } from "../mods/deskmate/tompel.js";
+import {
+  decide,
+  changes,
+  line,
+  key,
+  closing,
+  MEOW_AFTER,
+  SWAT_AFTER,
+} from "../mods/deskmate/tompel.js";
 
 const NOW = 1_000_000_000;
 const options = { balloons: "needed", escalate: true };
@@ -9,8 +17,20 @@ const spaces = [
   { id: "s1", active: true },
   { id: "s2", active: false },
 ];
-const agent = (o) => ({ address: "t1", space: "s2", space_name: "website", tab_name: "1", tab_index: 1, status: "idle", since: NOW, focused: false, program: { name: "Claude Code" }, ...o });
-const run = (agents, extra = {}) => decide({ agents, spaces, quiet: false, options, now: NOW, ...extra });
+const agent = (o) => ({
+  address: "t1",
+  space: "s2",
+  space_name: "website",
+  tab_name: "1",
+  tab_index: 1,
+  status: "idle",
+  since: NOW,
+  focused: false,
+  program: { name: "Claude Code" },
+  ...o,
+});
+const run = (agents, extra = {}) =>
+  decide({ agents, spaces, quiet: false, options, now: NOW, ...extra });
 
 test("he naps when nothing runs", () => {
   assert.equal(run([]).pose, "sleep");
@@ -26,25 +46,41 @@ test("he sits by the shown space while agents idle", () => {
 test("he watches agents work, glancing faster the more are busy, never faster than 350 ms", () => {
   assert.equal(run([agent({ status: "working" })]).pose, "watch");
   assert.equal(run([agent({ status: "working" })]).pace, 900);
-  assert.equal(run([agent({ status: "working" }), agent({ address: "t2", status: "working" })]).pace, 790);
+  assert.equal(
+    run([agent({ status: "working" }), agent({ address: "t2", status: "working" })]).pace,
+    790,
+  );
   const many = Array.from({ length: 9 }, (_, i) => agent({ address: `t${i}`, status: "working" }));
   assert.equal(run(many).pace, 350);
 });
 
 test("a blocked agent takes him to its space, and he gets louder as it waits", () => {
-  assert.deepEqual([run([agent({ status: "blocked" })]).spot, run([agent({ status: "blocked" })]).pose], ["s2", "alert"]);
+  assert.deepEqual(
+    [run([agent({ status: "blocked" })]).spot, run([agent({ status: "blocked" })]).pose],
+    ["s2", "alert"],
+  );
   assert.equal(run([agent({ status: "blocked", since: NOW - MEOW_AFTER })]).pose, "grumpy");
   assert.equal(run([agent({ status: "blocked", since: NOW - SWAT_AFTER })]).pose, "swat");
   assert.equal(run([agent({ status: "blocked", since: NOW - SWAT_AFTER })]).level, 2);
 });
 
 test("with escalation off he stays at the first level", () => {
-  const d = decide({ agents: [agent({ status: "blocked", since: NOW - SWAT_AFTER })], spaces, quiet: false, options: { ...options, escalate: false }, now: NOW });
+  const d = decide({
+    agents: [agent({ status: "blocked", since: NOW - SWAT_AFTER })],
+    spaces,
+    quiet: false,
+    options: { ...options, escalate: false },
+    now: NOW,
+  });
   assert.equal(d.pose, "alert");
 });
 
 test("the oldest blocked agent comes first, before anything done", () => {
-  const d = run([agent({ address: "t2", status: "done", space: "s1" }), agent({ address: "t3", status: "blocked", since: NOW - 5 }), agent({ address: "t4", status: "blocked", since: NOW - 50 })]);
+  const d = run([
+    agent({ address: "t2", status: "done", space: "s1" }),
+    agent({ address: "t3", status: "blocked", since: NOW - 5 }),
+    agent({ address: "t4", status: "blocked", since: NOW - 50 }),
+  ]);
   assert.equal(d.agent.address, "t4");
 });
 
@@ -68,7 +104,13 @@ test("do not disturb curls him up in the corner, saying nothing", () => {
 
 test("balloons follow the setting", () => {
   assert.equal(run([agent({ status: "blocked" })]).balloon, true);
-  const d = decide({ agents: [agent({ status: "blocked" })], spaces, quiet: false, options: { ...options, balloons: "never" }, now: NOW });
+  const d = decide({
+    agents: [agent({ status: "blocked" })],
+    spaces,
+    quiet: false,
+    options: { ...options, balloons: "never" },
+    now: NOW,
+  });
   assert.equal(d.balloon, false);
 });
 
@@ -81,7 +123,12 @@ test("notes record what changed", () => {
 
 test("his lines name the agent and where it is", () => {
   assert.equal(line(agent({ status: "blocked" })), "Claude Code in website is waiting for you.");
-  assert.equal(line(agent({ status: "blocked", tab_name: "fix login" }), 2).startsWith("Claude Code in website › fix login has waited ten minutes"), true);
+  assert.equal(
+    line(agent({ status: "blocked", tab_name: "fix login" }), 2).startsWith(
+      "Claude Code in website › fix login has waited ten minutes",
+    ),
+    true,
+  );
   assert.equal(line(agent({ status: "done" })), "Claude Code in website finished.");
 });
 
@@ -97,7 +144,12 @@ test("a state with no since still escalates and gets its own key each time", asy
 });
 
 test("closing a tab or space asks when something still runs, per the setting", () => {
-  const busy = closing({ kind: "space", name: "website", running: ["Claude Code", "nvim", "Claude Code"], confirm: "processes" });
+  const busy = closing({
+    kind: "space",
+    name: "website",
+    running: ["Claude Code", "nvim", "Claude Code"],
+    confirm: "processes",
+  });
   assert.equal(busy.ask, true);
   assert.equal(busy.title, "Close the space website?");
   assert.equal(busy.text, "Claude Code and nvim are still running in it. Closing ends them.");
@@ -106,5 +158,8 @@ test("closing a tab or space asks when something still runs, per the setting", (
   assert.equal(idle.text, "The tab goes away.");
   assert.equal(closing({ kind: "tab", name: "4", running: [], confirm: "always" }).ask, true);
   assert.equal(closing({ kind: "tab", name: "4", running: ["nvim"], confirm: "never" }).ask, false);
-  assert.equal(closing({ kind: "tab", name: "4", running: ["nvim"], confirm: "processes" }).text, "nvim is still running in it. Closing ends it.");
+  assert.equal(
+    closing({ kind: "tab", name: "4", running: ["nvim"], confirm: "processes" }).text,
+    "nvim is still running in it. Closing ends it.",
+  );
 });

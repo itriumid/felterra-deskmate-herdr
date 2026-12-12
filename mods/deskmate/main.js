@@ -20,7 +20,15 @@ import Toast from "./toast.js";
 import Menu from "./menu.js";
 import Game from "./games/index.js";
 
-const ROLES = { topbar: TopBar, dock: Dock, pane: PaneBar, confirm: Confirm, notes: Notes, menu: Menu, game: Game };
+const ROLES = {
+  topbar: TopBar,
+  dock: Dock,
+  pane: PaneBar,
+  confirm: Confirm,
+  notes: Notes,
+  menu: Menu,
+  game: Game,
+};
 
 export default class Deskmate extends View {
   init(p, cx) {

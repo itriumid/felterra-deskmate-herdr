@@ -7,9 +7,17 @@ import { FILES, render, MODULE, renderModule } from "../tools/build-themes.mjs";
 
 for (const [scheme, file] of Object.entries(FILES)) {
   test(`${file} is what @itrium/palettes gives`, () => {
-    assert.equal(readFileSync(new URL(`../${file}`, import.meta.url), "utf8"), render(scheme), `run npm run themes`);
+    assert.equal(
+      readFileSync(new URL(`../${file}`, import.meta.url), "utf8"),
+      render(scheme),
+      `run npm run themes`,
+    );
   });
 }
 test(`${MODULE} is what @itrium/palettes gives`, () => {
-  assert.equal(readFileSync(new URL(`../${MODULE}`, import.meta.url), "utf8"), renderModule(), `run npm run themes`);
+  assert.equal(
+    readFileSync(new URL(`../${MODULE}`, import.meta.url), "utf8"),
+    renderModule(),
+    `run npm run themes`,
+  );
 });

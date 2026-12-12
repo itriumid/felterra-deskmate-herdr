@@ -73,7 +73,15 @@ export default class Hop {
       }
     }
     this.poles = this.poles.filter((p) => p.x > -POLE);
-    const hit = this.y < 0 || this.y + SIZE > ground || this.poles.some((p) => X + SIZE - 6 > p.x && X + 6 < p.x + POLE && (this.y + 4 < p.top || this.y + SIZE - 4 > p.top + GAP));
+    const hit =
+      this.y < 0 ||
+      this.y + SIZE > ground ||
+      this.poles.some(
+        (p) =>
+          X + SIZE - 6 > p.x &&
+          X + 6 < p.x + POLE &&
+          (this.y + 4 < p.top || this.y + SIZE - 4 > p.top + GAP),
+      );
     if (hit) {
       this.state = "over";
       this.best = Math.max(this.best, this.score);
@@ -85,8 +93,19 @@ export default class Hop {
   bamboo(x, top, h, id) {
     const t = colors();
     const joints = [];
-    for (let y = 18; y < h - 4; y += 26) joints.push(div().absolute().left(0).top(y).w_full().h(3).bg("#5f8a57"));
-    return div().id(id).absolute().left(Math.round(x)).top(Math.round(top)).w(POLE).h(Math.max(0, Math.round(h))).bg("#8fbf84").border_l(3).border_color("#b9dcae").children(joints);
+    for (let y = 18; y < h - 4; y += 26)
+      joints.push(div().absolute().left(0).top(y).w_full().h(3).bg("#5f8a57"));
+    return div()
+      .id(id)
+      .absolute()
+      .left(Math.round(x))
+      .top(Math.round(top))
+      .w(POLE)
+      .h(Math.max(0, Math.round(h)))
+      .bg("#8fbf84")
+      .border_l(3)
+      .border_color("#b9dcae")
+      .children(joints);
   }
 
   render(_cx) {
@@ -110,21 +129,48 @@ export default class Hop {
         this.size = s;
         cx.notify();
       })
-      .children(SKY.map((c, i) => div().absolute().left(0).top(i * band).w_full().h(band + 1).bg(c)))
+      .children(
+        SKY.map((c, i) =>
+          div()
+            .absolute()
+            .left(0)
+            .top(i * band)
+            .w_full()
+            .h(band + 1)
+            .bg(c),
+        ),
+      )
       // Roofs along the bottom.
       .children(
         [0, 70, 130, 210, 270, 350].map((x, i) =>
-          div().absolute().left(x).top(ground - 18 - (i % 3) * 10).w(70).h(60).bg("#241f26"),
+          div()
+            .absolute()
+            .left(x)
+            .top(ground - 18 - (i % 3) * 10)
+            .w(70)
+            .h(60)
+            .bg("#241f26"),
         ),
       )
       .child(div().absolute().left(0).top(ground).w_full().h(26).bg("#1b171c"))
-      .children(this.poles.flatMap((p, i) => [this.bamboo(p.x, 0, p.top, `pt-${i}`), this.bamboo(p.x, p.top + GAP, ground - p.top - GAP, `pb-${i}`)]))
+      .children(
+        this.poles.flatMap((p, i) => [
+          this.bamboo(p.x, 0, p.top, `pt-${i}`),
+          this.bamboo(p.x, p.top + GAP, ground - p.top - GAP, `pb-${i}`),
+        ]),
+      )
       .child(
         div()
           .absolute()
           .left(X - 4)
           .top(Math.round(this.y) - 4)
-          .child(tompelImage(this.state === "over" ? "grumpy" : this.vy < 0 ? "happy" : "alert", SIZE + 8, true)),
+          .child(
+            tompelImage(
+              this.state === "over" ? "grumpy" : this.vy < 0 ? "happy" : "alert",
+              SIZE + 8,
+              true,
+            ),
+          ),
       )
       .when(this.state !== "playing", (el) =>
         el.child(
@@ -137,11 +183,35 @@ export default class Hop {
             .justify_center()
             .gap(10)
             .text_color("#f2f2f2")
-            .child(div().text_size(BIG).line_height("36px").child(this.state === "over" ? `${this.score} fireflies` : "Rooftop Hop"))
-            .child(div().child(this.state === "over" ? (this.score >= this.best && this.score > 0 ? "A new best. The village saw." : `Best: ${this.best}`) : "Click or press Space to hop."))
-            .child(button("hop-go", this.state === "over" ? "Again" : "Start", (_e, cx) => this.start(cx), { primary: true })),
+            .child(
+              div()
+                .text_size(BIG)
+                .line_height("36px")
+                .child(this.state === "over" ? `${this.score} fireflies` : "Rooftop Hop"),
+            )
+            .child(
+              div().child(
+                this.state === "over"
+                  ? this.score >= this.best && this.score > 0
+                    ? "A new best. The village saw."
+                    : `Best: ${this.best}`
+                  : "Click or press Space to hop.",
+              ),
+            )
+            .child(
+              button(
+                "hop-go",
+                this.state === "over" ? "Again" : "Start",
+                (_e, cx) => this.start(cx),
+                { primary: true },
+              ),
+            ),
         ),
       );
-    return gameFrame("hop", this.state === "playing" ? `${this.score}` : this.best ? `Best ${this.best}` : "", scene);
+    return gameFrame(
+      "hop",
+      this.state === "playing" ? `${this.score}` : this.best ? `Best ${this.best}` : "",
+      scene,
+    );
   }
 }

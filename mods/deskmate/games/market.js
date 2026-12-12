@@ -74,9 +74,18 @@ export default class Market {
       .py(o.covered ? 1 : 4)
       .text_color(suit.color(t))
       .when(Boolean(o.playable), (el) => el.cursor_pointer().hover((s) => s.bg(t.selected)))
-      .when(Boolean(o.onClick), (el) => el.on_click((_e, cx) => { o.onClick(); cx.notify(); }))
+      .when(Boolean(o.onClick), (el) =>
+        el.on_click((_e, cx) => {
+          o.onClick();
+          cx.notify();
+        }),
+      )
       .when(Boolean(FACES[c.r]), (el) => el.tooltip(`${FACES[c.r][1]} of ${suit.name}`))
-      .child(o.covered ? div().child(`${label(c.r)} ${suit.name}`) : div().text_size(BIG).line_height("34px").child(label(c.r)))
+      .child(
+        o.covered
+          ? div().child(`${label(c.r)} ${suit.name}`)
+          : div().text_size(BIG).line_height("34px").child(label(c.r)),
+      )
       .child(div().flex().justify_end().child(suit.name));
   }
 
@@ -95,7 +104,18 @@ export default class Market {
               .absolute()
               .top(k * 20)
               .left(0)
-              .child(this.card(c, `stall-${i}-${k}`, { covered: !topCard, playable, onClick: playable ? () => { this.basket.push(s.pop()); this.check(); } : null }));
+              .child(
+                this.card(c, `stall-${i}-${k}`, {
+                  covered: !topCard,
+                  playable,
+                  onClick: playable
+                    ? () => {
+                        this.basket.push(s.pop());
+                        this.check();
+                      }
+                    : null,
+                }),
+              );
           }),
         ),
     );
@@ -118,7 +138,12 @@ export default class Market {
         }),
       )
       .child(this.cart.length ? `${this.cart.length}` : "");
-    const message = this.over === "won" ? "Sold out! The Elder is impressed." : this.over === "lost" ? "The cart is empty and nobody's trading." : "One higher or one lower.";
+    const message =
+      this.over === "won"
+        ? "Sold out! The Elder is impressed."
+        : this.over === "lost"
+          ? "The cart is empty and nobody's trading."
+          : "One higher or one lower.";
     const body = div()
       .size_full()
       .flex()
@@ -139,8 +164,18 @@ export default class Market {
               .flex()
               .flex_col()
               .gap(8)
-              .child(div().text_color(this.over === "won" ? t.done : this.over === "lost" ? t.blocked : t.muted).child(message))
-              .child(button("market-deal", "New day", () => this.deal(), { primary: Boolean(this.over) })),
+              .child(
+                div()
+                  .text_color(
+                    this.over === "won" ? t.done : this.over === "lost" ? t.blocked : t.muted,
+                  )
+                  .child(message),
+              )
+              .child(
+                button("market-deal", "New day", () => this.deal(), {
+                  primary: Boolean(this.over),
+                }),
+              ),
           ),
       );
     return gameFrame("market", this.wins ? `${this.wins} won` : "", body);

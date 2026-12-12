@@ -56,6 +56,6 @@ body:
     attributes:
       label: Related pull requests or issues
       description: Optional. Where this came from — the pull request that took the shortcut, the issue that hit the wall.
-      placeholder: '#14, #9'
+      placeholder: "#14, #9"
     validations:
       required: false

@@ -1,0 +1,5 @@
+# Written by tools/ (npm run themes, npm run font); tests compare them to what the tools write.
+themes/
+mods/deskmate/metrics.js
+mods/deskmate/palette.js
+package-lock.json

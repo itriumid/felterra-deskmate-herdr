@@ -37,5 +37,15 @@ export function gameFrame(name, status, content) {
         .on_click(() => closeOverlay(p.overlay))
         .child("×"),
     );
-  return root(div().size_full()).child(panel(div().size_full().flex().flex_col().child(title).child(div().flex_1().min_h(0).relative().child(content)), { bg: t.surface }));
+  return root(div().size_full()).child(
+    panel(
+      div()
+        .size_full()
+        .flex()
+        .flex_col()
+        .child(title)
+        .child(div().flex_1().min_h(0).relative().child(content)),
+      { bg: t.surface },
+    ),
+  );
 }

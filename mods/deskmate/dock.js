@@ -1,7 +1,7 @@
-// The dock: the desk's bottom edge. Spaces are tiles (name, branch, their agents' state), then
-// the shown space's tabs, then a + for a new tab. Tompel lives on top of the tiles and walks to
-// whatever needs you (tompel.js decides; this draws). His speech balloon sits beside him on the
-// same ledge, so it never covers your work.
+// The dock: the desk's bottom edge. Spaces are tiles (name, their agents' state), then the shown
+// space's tabs (name, branch, state), then a + for a new tab. Tompel lives on top of the tiles
+// and walks to whatever needs you (tompel.js decides; this draws). His speech balloon sits beside
+// him on the same ledge, so it never covers your work.
 //
 // Tiles are laid out here to the pixel (kit.measure), not by flexbox, so the dock knows where
 // every tile's middle is and Tompel can walk to it. They keep to one row, the one Tompel sits
@@ -9,8 +9,40 @@
 // shorten first. The shown space and tab always keep their tiles.
 
 import { div } from "gpui-kit";
-import { agents, spaces, run, shared, setShared, setBadge, openOverlay, checking } from "herdr";
-import { timer, startTimer, stopTimer, gameItems, colors, options, measure, fit, root, button, statusDot, hasDot, DOT_W, accentLine, tompelImage, tompelSize, sound, note, quiet, setQuiet, panel } from "./kit.js";
+import {
+  agents,
+  spaces,
+  panes,
+  run,
+  shared,
+  setShared,
+  setBadge,
+  openOverlay,
+  checking,
+} from "herdr";
+import {
+  timer,
+  startTimer,
+  stopTimer,
+  gameItems,
+  colors,
+  options,
+  measure,
+  fit,
+  root,
+  button,
+  statusDot,
+  hasDot,
+  DOT_W,
+  accentLine,
+  tompelImage,
+  tompelSize,
+  sound,
+  note,
+  quiet,
+  setQuiet,
+  panel,
+} from "./kit.js";
 import { decide, changes, line, key, withSince, ANTICS } from "./tompel.js";
 
 const TILE_H = 30;
@@ -19,7 +51,14 @@ const TILE_H = 30;
  * The right-click menu on a space or tab tile: rename (Herdr asks for the name) or close (Tompel
  * asks first, as for a pane).
  */
-const tileMenu = (items) => openOverlay({ mod: "deskmate", kind: "popup", at: "pointer", frame: "none", props: { role: "menu", items } });
+const tileMenu = (items) =>
+  openOverlay({
+    mod: "deskmate",
+    kind: "popup",
+    at: "pointer",
+    frame: "none",
+    props: { role: "menu", items },
+  });
 const GAP = 6;
 const PAD = 10;
 const WALK_SPEED = 0.32; // px per ms
@@ -77,18 +116,34 @@ export default class Dock {
     const spaceName = narrow ? 180 : 270;
     const tabName = narrow ? 120 : 210;
     const dot = (status) => (hasDot(status) ? DOT_W + 6 : 0);
-    const spaceTile = (s, nameW, branchW) => {
+    const spaceTile = (s, nameW) => {
       const name = fit(s.name, nameW);
-      const branch = branchW && s.branch && s.branch !== s.name ? fit(s.branch, branchW) : "";
-      const w = 8 + dot(s.status) + measure(name) + (branch ? 8 + measure(branch) : 0) + 8;
-      return { kind: "space", id: s.id, space: s, name, branch, w: Math.ceil(w) };
+      return {
+        kind: "space",
+        id: s.id,
+        space: s,
+        name,
+        w: Math.ceil(8 + dot(s.status) + measure(name) + 8),
+      };
     };
-    const tabTile = (t, nameW) => {
+    // A tab's branch is the one its focused pane is on, else its first pane's that has one.
+    const all = panes();
+    const branchOf = (tab) => {
+      const own = all.filter((p) => p.tab === tab.id && p.branch);
+      return (own.find((p) => p.focused) ?? own[0])?.branch ?? null;
+    };
+    const tabTile = (t, nameW, branchW) => {
       const name = fit(t.name, nameW);
-      return { kind: "tab", id: t.id, tab: t, name, w: Math.ceil(8 + dot(t.status) + measure(name) + 8) };
+      const b = branchW ? branchOf(t) : null;
+      const branch = b && b !== t.name ? fit(b, branchW) : "";
+      const w = 8 + dot(t.status) + measure(name) + (branch ? 8 + measure(branch) : 0) + 8;
+      return { kind: "tab", id: t.id, tab: t, name, branch, w: Math.ceil(w) };
     };
     const tabs = list.find((s) => s.active)?.tabs ?? [];
-    const tiles = [...list.map((s) => spaceTile(s, spaceName, narrow ? 0 : 165)), ...tabs.map((t) => tabTile(t, tabName))];
+    const tiles = [
+      ...list.map((s) => spaceTile(s, spaceName)),
+      ...tabs.map((t) => tabTile(t, tabName, narrow ? 0 : 165)),
+    ];
     const room = width - PAD * 2 - 150; // leave room for the games and notes buttons
     const newTab = { kind: "new", id: "new-tab", name: "+", w: 30 };
     const span = (some) => some.reduce((sum, t) => sum + t.w + GAP, 0);
@@ -97,12 +152,17 @@ export default class Dock {
       // Too many for one row. The tiles that must stay (the shown space and tab, and where
       // Tompel is headed) go first, their names shortened until they fit beside "more" and
       // the + tile; then the rest in order while there's room.
-      const must = (t) => (t.kind === "space" ? t.space.active || t.space.id === want : t.tab.active);
+      const must = (t) =>
+        t.kind === "space" ? t.space.active || t.space.id === want : t.tab.active;
       const moreW = Math.ceil(measure(`${tiles.length} more`) + 16);
       const budget = room - newTab.w - moreW - GAP;
       let kept = tiles.filter(must);
       for (let squeeze = 0.9; span(kept) > budget && squeeze > 0.15; squeeze -= 0.1) {
-        kept = kept.map((t) => (t.kind === "space" ? spaceTile(t.space, spaceName * squeeze, 0) : tabTile(t.tab, tabName * squeeze)));
+        kept = kept.map((t) =>
+          t.kind === "space"
+            ? spaceTile(t.space, spaceName * squeeze)
+            : tabTile(t.tab, tabName * squeeze, 0),
+        );
       }
       const byId = new Map(kept.map((t) => [t.id, t]));
       let used = span(kept);
@@ -143,7 +203,14 @@ export default class Dock {
     }
     this.before = list;
 
-    const state = decide({ agents: list, spaces: spaces(), quiet: quiet(), options: o, now, dismissed: this.dismissed() });
+    const state = decide({
+      agents: list,
+      spaces: spaces(),
+      quiet: quiet(),
+      options: o,
+      now,
+      dismissed: this.dismissed(),
+    });
     this.state = state;
     const { tiles, rows } = this.layout(width, state.spot);
     const tilesTop = height - PAD / 2 - rows * (TILE_H + 4);
@@ -191,7 +258,8 @@ export default class Dock {
 
     // Where he's going: the middle of a tile, or the far corner.
     const tile = tiles.find((x) => x.kind === "space" && x.id === state.spot);
-    const goal = state.spot === "corner" || !tile ? width - PAD - size / 2 : Math.round(tile.x + tile.w / 2);
+    const goal =
+      state.spot === "corner" || !tile ? width - PAD - size / 2 : Math.round(tile.x + tile.w / 2);
     if (this.x === null) this.x = goal;
     if (goal !== this.x) {
       const duration = Math.max(250, Math.abs(goal - this.x) / WALK_SPEED);
@@ -203,30 +271,52 @@ export default class Dock {
     }
     const walking = now < this.walkUntil;
 
-    return root(
-      div()
-        .id("dock")
-        .relative()
-        .size_full()
-        .bg(t.canvas)
-        .on_size_change((s, cx) => {
-          this.size = s;
-          cx.notify();
-        }),
-    )
-      // The ledge: the tiles' shelf.
-      .child(div().absolute().left(0).top(tilesTop - 4).w_full().h(2).bg(t.border))
-      .children(tiles.map((x) => this.tile(x, tilesTop + x.row * (TILE_H + 4), state)))
-      .child(this.notesButton(width, tilesTop))
-      .child(this.balloon(cx, state, tilesTop, width, size))
-      .child(this.tompel(state, walking, tilesTop, size));
+    return (
+      root(
+        div()
+          .id("dock")
+          .relative()
+          .size_full()
+          .bg(t.canvas)
+          .on_size_change((s, cx) => {
+            this.size = s;
+            cx.notify();
+          }),
+      )
+        // The ledge: the tiles' shelf.
+        .child(
+          div()
+            .absolute()
+            .left(0)
+            .top(tilesTop - 4)
+            .w_full()
+            .h(2)
+            .bg(t.border),
+        )
+        .children(tiles.map((x) => this.tile(x, tilesTop + x.row * (TILE_H + 4), state)))
+        .child(this.notesButton(width, tilesTop))
+        .child(this.balloon(cx, state, tilesTop, width, size))
+        .child(this.tompel(state, walking, tilesTop, size))
+    );
   }
 
   tile(x, top, state) {
     const t = colors();
-    const base = div().id(`tile-${x.id}`).absolute().left(x.x).top(top).w(x.w).h(TILE_H).flex().items_center().cursor_pointer();
+    const base = div()
+      .id(`tile-${x.id}`)
+      .absolute()
+      .left(x.x)
+      .top(top)
+      .w(x.w)
+      .h(TILE_H)
+      .flex()
+      .items_center()
+      .cursor_pointer();
     if (x.kind === "new") {
-      return panel(div().size_full().flex().items_center().justify_center().child("+"), { shadow: 2, bg: t.raised })
+      return panel(div().size_full().flex().items_center().justify_center().child("+"), {
+        shadow: 2,
+        bg: t.raised,
+      })
         .id("tile-new")
         .absolute()
         .left(x.x)
@@ -243,7 +333,10 @@ export default class Dock {
           ? { label: h.space.name, act: { run: ["space.select", { id: h.space.id }] } }
           : { label: h.tab.name, act: { run: ["tab.select", { id: h.tab.id }] } },
       );
-      return panel(div().size_full().flex().items_center().justify_center().child(x.name), { shadow: 2, bg: t.raised })
+      return panel(div().size_full().flex().items_center().justify_center().child(x.name), {
+        shadow: 2,
+        bg: t.raised,
+      })
         .id("tile-more")
         .absolute()
         .left(x.x)
@@ -275,7 +368,8 @@ export default class Dock {
           ]);
         })
         .when(hasDot(x.tab.status), (el) => el.child(statusDot(x.tab.status)))
-        .child(x.name);
+        .child(x.name)
+        .when(Boolean(x.branch), (el) => el.child(div().text_color(t.muted).child(x.branch)));
     }
     const s = x.space;
     const wanted = state.agent?.space === s.id;
@@ -287,9 +381,16 @@ export default class Dock {
       .px(8)
       .gap(6)
       .when(hasDot(s.status), (el) => el.child(statusDot(s.status, { onAccent: s.active })))
-      .child(div().text_color(s.active ? t.accent_foreground : t.foreground).child(x.name))
-      .when(Boolean(x.branch), (el) => el.child(div().text_color(s.active ? t.accent_foreground : t.muted).child(x.branch)));
-    return panel(inner, { shadow: 2, bg: s.active ? t.accent : t.surface, edge: s.active ? t.accent : t.border })
+      .child(
+        div()
+          .text_color(s.active ? t.accent_foreground : t.foreground)
+          .child(x.name),
+      );
+    return panel(inner, {
+      shadow: 2,
+      bg: s.active ? t.accent : t.surface,
+      edge: s.active ? t.accent : t.border,
+    })
       .id(`tile-${x.id}`)
       .absolute()
       .left(x.x)
@@ -317,34 +418,76 @@ export default class Dock {
       .flex()
       .gap(6)
       .child(
-        button("games", "Games", () => openOverlay({ mod: "deskmate", kind: "popup", at: "pointer", frame: "none", props: { role: "menu", items: gameItems() } }), {
-          tooltip: "Something to do while agents work",
-          w: 64,
-          h: TILE_H,
-        }),
+        button(
+          "games",
+          "Games",
+          () =>
+            openOverlay({
+              mod: "deskmate",
+              kind: "popup",
+              at: "pointer",
+              frame: "none",
+              props: { role: "menu", items: gameItems() },
+            }),
+          {
+            tooltip: "Something to do while agents work",
+            w: 64,
+            h: TILE_H,
+          },
+        ),
       )
       .child(this.notesOnly(top));
   }
 
   notesOnly(top) {
-    return button("notes", "Notes", () => openOverlay({ mod: "deskmate", props: { role: "notes" }, kind: "window", key: "deskmate-notes", width: 460, height: 380 }), {
-      tooltip: "What Tompel noticed",
-      w: 64,
-      h: TILE_H,
-    });
+    return button(
+      "notes",
+      "Notes",
+      () =>
+        openOverlay({
+          mod: "deskmate",
+          props: { role: "notes" },
+          kind: "window",
+          key: "deskmate-notes",
+          width: 460,
+          height: 380,
+        }),
+      {
+        tooltip: "What Tompel noticed",
+        w: 64,
+        h: TILE_H,
+      },
+    );
   }
 
   tompel(state, walking, tilesTop, size) {
     const breakTime = Boolean(timer()?.done) && !state.agent && !quiet();
-    const pose = this.flash && Date.now() < this.flash.until ? this.flash.pose : walking ? "walk" : breakTime ? "yawn" : this.antic && state.pose === "rest" ? this.antic : state.pose;
+    const pose =
+      this.flash && Date.now() < this.flash.until
+        ? this.flash.pose
+        : walking
+          ? "walk"
+          : breakTime
+            ? "yawn"
+            : this.antic && state.pose === "rest"
+              ? this.antic
+              : state.pose;
     const top = tilesTop - 4 - size + 2; // sitting on the ledge
     const step = walking ? 220 : state.pace;
     // Two frames take turns: opacity runs far past 0..1 so each switch is almost instant, and
     // the second frame's loop is the first's turned around, so only one is ever showing. (With
     // the first frame always drawn, its tail showed beside the second frame's.)
     const pair = (a, b, period, low = -20, high = 21) => [
-      tompelImage(a, size, this.facingRight).absolute().top(0).left(0).loop("opacity", { from: 1 - low, to: 1 - high, period, easing: "linear" }),
-      tompelImage(b, size, this.facingRight).absolute().top(0).left(0).loop("opacity", { from: low, to: high, period, easing: "linear" }),
+      tompelImage(a, size, this.facingRight)
+        .absolute()
+        .top(0)
+        .left(0)
+        .loop("opacity", { from: 1 - low, to: 1 - high, period, easing: "linear" }),
+      tompelImage(b, size, this.facingRight)
+        .absolute()
+        .top(0)
+        .left(0)
+        .loop("opacity", { from: low, to: high, period, easing: "linear" }),
     ];
     let base;
     let over = null;
@@ -362,7 +505,9 @@ export default class Dock {
       .h(size)
       .cursor_pointer()
       .when(walking, (el) => el.loop("top", { from: top, to: top - 3, period: 220 }))
-      .when(state.level === 2 && !walking, (el) => el.loop("top", { from: top, to: top - 4, period: 500 }))
+      .when(state.level === 2 && !walking, (el) =>
+        el.loop("top", { from: top, to: top - 4, period: 500 }),
+      )
       .tooltip("Tompel")
       .on_click((e, cx) => this.menu(e, cx))
       .child(base)
@@ -370,15 +515,36 @@ export default class Dock {
   }
 
   menu(_e, cx) {
-    openOverlay({ mod: "deskmate", props: { role: "menu", items: this.menuItems() }, kind: "popup", at: "pointer", frame: "none" });
+    openOverlay({
+      mod: "deskmate",
+      props: { role: "menu", items: this.menuItems() },
+      kind: "popup",
+      at: "pointer",
+      frame: "none",
+    });
     cx.notify();
   }
 
   menuItems() {
     return [
       { label: "Pet Tompel", act: { shared: ["deskmate.pet", Date.now()] } },
-      { label: "What did I miss?", act: { overlay: { mod: "deskmate", props: { role: "notes" }, kind: "window", key: "deskmate-notes", width: 460, height: 380 } } },
-      { label: quiet() ? "Wake Tompel up" : "Do not disturb", act: { shared: ["deskmate.quiet", !quiet()] } },
+      {
+        label: "What did I miss?",
+        act: {
+          overlay: {
+            mod: "deskmate",
+            props: { role: "notes" },
+            kind: "window",
+            key: "deskmate-notes",
+            width: 460,
+            height: 380,
+          },
+        },
+      },
+      {
+        label: quiet() ? "Wake Tompel up" : "Do not disturb",
+        act: { shared: ["deskmate.quiet", !quiet()] },
+      },
       { sep: true },
       { label: "Settings…", act: { run: ["app.settings", { section: "look" }] } },
     ];
@@ -399,7 +565,13 @@ export default class Dock {
       text = line(state.agent, state.level);
       const a = state.agent;
       actions = [
-        [a.status === "blocked" ? "Take me there" : "Show me", () => { run("agent.focus", { terminal: a.address }); }, true],
+        [
+          a.status === "blocked" ? "Take me there" : "Show me",
+          () => {
+            run("agent.focus", { terminal: a.address });
+          },
+          true,
+        ],
         [a.status === "blocked" ? "Not now" : "Thanks", () => this.dismiss(a), false],
       ];
     } else if (timer()?.done && options().balloons !== "never") {
@@ -428,7 +600,11 @@ export default class Dock {
           div()
             .flex()
             .gap(6)
-            .children(actions.map(([label, fn, primary], i) => button(`balloon-${i}`, label, fn, { primary }))),
+            .children(
+              actions.map(([label, fn, primary], i) =>
+                button(`balloon-${i}`, label, fn, { primary }),
+              ),
+            ),
         ),
       );
     return panel(body, { id: "balloon", bg: t.popover, shadow: 3, fill: false })

@@ -66,7 +66,12 @@ export default class Machine {
     if (this.state === "over") this.newGame();
     if (this.ball) return;
     this.state = "playing";
-    this.ball = { x: 170 + (Math.random() * 60 - 30), y: 90, vx: Math.random() * 0.2 - 0.1, vy: 0.05 };
+    this.ball = {
+      x: 170 + (Math.random() * 60 - 30),
+      y: 90,
+      vx: Math.random() * 0.2 - 0.1,
+      vy: 0.05,
+    };
     this.last = Date.now();
     this.focus.focus();
     if (checking()) return;
@@ -117,7 +122,8 @@ export default class Machine {
     const b = this.ball;
     if (!b) return;
     // Flippers swing toward where the keys hold them; moving up, they kick.
-    const swing = (now, held) => (held ? Math.max(FLIP.up, now - FLIP.speed * dt) : Math.min(FLIP.rest, now + FLIP.speed * dt));
+    const swing = (now, held) =>
+      held ? Math.max(FLIP.up, now - FLIP.speed * dt) : Math.min(FLIP.rest, now + FLIP.speed * dt);
     const [wasL, wasR] = [this.left, this.right];
     this.left = swing(this.left, this.held.left);
     this.right = swing(this.right, this.held.right);
@@ -130,9 +136,18 @@ export default class Machine {
       b.vy *= 1.1 / speed;
     }
     // Side walls and top.
-    if (b.x < R) { b.x = R; b.vx = Math.abs(b.vx) * 0.8; }
-    if (b.x > W - R) { b.x = W - R; b.vx = -Math.abs(b.vx) * 0.8; }
-    if (b.y < R) { b.y = R; b.vy = Math.abs(b.vy) * 0.8; }
+    if (b.x < R) {
+      b.x = R;
+      b.vx = Math.abs(b.vx) * 0.8;
+    }
+    if (b.x > W - R) {
+      b.x = W - R;
+      b.vx = -Math.abs(b.vx) * 0.8;
+    }
+    if (b.y < R) {
+      b.y = R;
+      b.vy = Math.abs(b.vy) * 0.8;
+    }
     for (const seg of WALLS) this.collideSegment(b, seg, 0.5);
     this.collideSegment(b, this.flipper("left"), 0.4, this.left < wasL ? 0.55 : 0);
     this.collideSegment(b, this.flipper("right"), 0.4, this.right < wasR ? 0.55 : 0);
@@ -149,7 +164,8 @@ export default class Machine {
       }
     }
     // The shrine: a letter of his name each time the ball rises into it.
-    const inShrine = Math.abs(b.x - SHRINE.x) < SHRINE.w / 2 && b.y < SHRINE.y + SHRINE.h && b.vy < 0;
+    const inShrine =
+      Math.abs(b.x - SHRINE.x) < SHRINE.w / 2 && b.y < SHRINE.y + SHRINE.h && b.vy < 0;
     if (inShrine && !this.wasInShrine) {
       this.letters++;
       this.score += 50;
@@ -179,7 +195,16 @@ export default class Machine {
     const out = [];
     for (let i = 0; i <= n; i++) {
       const [x, y] = [ax + ((bx - ax) * i) / n, ay + ((by - ay) * i) / n];
-      out.push(div().absolute().left(Math.round(x - size / 2)).top(Math.round(y - size / 2)).w(size).h(size).bg(color).id(`${id}-${i}`));
+      out.push(
+        div()
+          .absolute()
+          .left(Math.round(x - size / 2))
+          .top(Math.round(y - size / 2))
+          .w(size)
+          .h(size)
+          .bg(color)
+          .id(`${id}-${i}`),
+      );
     }
     return out;
   }
@@ -208,7 +233,9 @@ export default class Machine {
         .h(b.r * 2)
         .rounded(b.r)
         .border(3)
-        .border_color(lit(b.kind) && Math.abs((this.flash?.x ?? -1) - b.x) < 1 ? t.foreground : accentLine())
+        .border_color(
+          lit(b.kind) && Math.abs((this.flash?.x ?? -1) - b.x) < 1 ? t.foreground : accentLine(),
+        )
         .bg(b.kind === "tiger" ? t.ansi3 : t.ansi1)
         .flex()
         .items_center()
@@ -220,7 +247,13 @@ export default class Machine {
     // Lit letters fill with the accent (its own text color on it); the rest stay muted text.
     const name = NAME.split("").map((c, i) => {
       const lit = i < this.letters;
-      return div().w(14).flex().justify_center().bg(lit ? t.accent : "#00000000").text_color(lit ? t.accent_foreground : t.muted).child(c);
+      return div()
+        .w(14)
+        .flex()
+        .justify_center()
+        .bg(lit ? t.accent : "#00000000")
+        .text_color(lit ? t.accent_foreground : t.muted)
+        .child(c);
     });
     const table = div()
       .id("machine")
@@ -232,19 +265,83 @@ export default class Machine {
       .track_focus(this.focus)
       .on_key_down(key(true))
       .on_key_up(key(false))
-      .child(div().id("half-left").absolute().left(0).top(0).w(W / 2).h(H).on_mouse_down("left", press("left", true)).on_mouse_up("left", press("left", false)))
-      .child(div().id("half-right").absolute().left(W / 2).top(0).w(W / 2).h(H).on_mouse_down("left", press("right", true)).on_mouse_up("left", press("right", false)))
+      .child(
+        div()
+          .id("half-left")
+          .absolute()
+          .left(0)
+          .top(0)
+          .w(W / 2)
+          .h(H)
+          .on_mouse_down("left", press("left", true))
+          .on_mouse_up("left", press("left", false)),
+      )
+      .child(
+        div()
+          .id("half-right")
+          .absolute()
+          .left(W / 2)
+          .top(0)
+          .w(W / 2)
+          .h(H)
+          .on_mouse_down("left", press("right", true))
+          .on_mouse_up("left", press("right", false)),
+      )
       // The shrine and his name.
-      .child(div().absolute().left(SHRINE.x - SHRINE.w / 2).top(SHRINE.y).w(SHRINE.w).h(SHRINE.h).bg(lit("name") ? t.accent : t.raised).border(2).border_color(t.accent))
-      .child(div().absolute().left(SHRINE.x - 30).top(SHRINE.y - 18).flex().children(name))
+      .child(
+        div()
+          .absolute()
+          .left(SHRINE.x - SHRINE.w / 2)
+          .top(SHRINE.y)
+          .w(SHRINE.w)
+          .h(SHRINE.h)
+          .bg(lit("name") ? t.accent : t.raised)
+          .border(2)
+          .border_color(t.accent),
+      )
+      .child(
+        div()
+          .absolute()
+          .left(SHRINE.x - 30)
+          .top(SHRINE.y - 18)
+          .flex()
+          .children(name),
+      )
       .children(bumpers)
       .children(WALLS.flatMap((w, i) => this.pixels(w, 6, t.border, `wall-${i}`)))
       .children(this.pixels(this.flipper("left"), 8, t.accent, "flip-l"))
       .children(this.pixels(this.flipper("right"), 8, t.accent, "flip-r"))
       // The drain's dams, either side of the gap.
-      .child(div().absolute().left(LEFT.x - 10).top(H - 14).w(10).h(14).bg(t.border))
-      .child(div().absolute().left(RIGHT.x).top(H - 14).w(10).h(14).bg(t.border))
-      .when(Boolean(this.ball), (el) => el.child(div().absolute().left(Math.round(this.ball.x - R)).top(Math.round(this.ball.y - R)).w(R * 2).h(R * 2).bg(t.foreground).rounded(R)))
+      .child(
+        div()
+          .absolute()
+          .left(LEFT.x - 10)
+          .top(H - 14)
+          .w(10)
+          .h(14)
+          .bg(t.border),
+      )
+      .child(
+        div()
+          .absolute()
+          .left(RIGHT.x)
+          .top(H - 14)
+          .w(10)
+          .h(14)
+          .bg(t.border),
+      )
+      .when(Boolean(this.ball), (el) =>
+        el.child(
+          div()
+            .absolute()
+            .left(Math.round(this.ball.x - R))
+            .top(Math.round(this.ball.y - R))
+            .w(R * 2)
+            .h(R * 2)
+            .bg(t.foreground)
+            .rounded(R),
+        ),
+      )
       .when(this.state !== "playing", (el) =>
         el.child(
           div()
@@ -256,11 +353,39 @@ export default class Machine {
             .flex_col()
             .items_center()
             .gap(8)
-            .child(div().text_size(BIG).line_height("36px").child(this.state === "over" ? `${this.score}` : this.balls < 3 ? `${this.balls} balls left` : "The Elder's Machine"))
-            .child(div().text_color(t.muted).child(this.state === "over" ? `Best: ${this.best}` : "Z and / flip. Space launches."))
-            .child(button("machine-go", this.state === "over" ? "Play again" : "Launch", (_e, cx) => this.launch(cx), { primary: true })),
+            .child(
+              div()
+                .text_size(BIG)
+                .line_height("36px")
+                .child(
+                  this.state === "over"
+                    ? `${this.score}`
+                    : this.balls < 3
+                      ? `${this.balls} balls left`
+                      : "The Elder's Machine",
+                ),
+            )
+            .child(
+              div()
+                .text_color(t.muted)
+                .child(
+                  this.state === "over" ? `Best: ${this.best}` : "Z and / flip. Space launches.",
+                ),
+            )
+            .child(
+              button(
+                "machine-go",
+                this.state === "over" ? "Play again" : "Launch",
+                (_e, cx) => this.launch(cx),
+                { primary: true },
+              ),
+            ),
         ),
       );
-    return gameFrame("machine", `${this.score} · ${"•".repeat(Math.max(0, this.balls))}`, div().size_full().flex().justify_center().bg(t.canvas).child(table));
+    return gameFrame(
+      "machine",
+      `${this.score} · ${"•".repeat(Math.max(0, this.balls))}`,
+      div().size_full().flex().justify_center().bg(t.canvas).child(table),
+    );
   }
 }

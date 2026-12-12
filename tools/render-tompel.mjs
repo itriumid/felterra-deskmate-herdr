@@ -18,7 +18,9 @@ import { fileURLToPath, pathToFileURL } from "node:url";
 const here = dirname(fileURLToPath(import.meta.url));
 const source = resolve(process.argv[2] ?? resolve(here, "../../felterra-deskmate"));
 const output = resolve(here, "../mods/deskmate/img/tompel");
-const { draw, RESTING, WIDTH, HEIGHT } = await import(pathToFileURL(resolve(source, "src/lib/art/tompel.ts")).href);
+const { draw, RESTING, WIDTH, HEIGHT } = await import(
+  pathToFileURL(resolve(source, "src/lib/art/tompel.ts")).href
+);
 
 const SCALE = 4;
 const CROP = { x: 20, y: 4, w: 76, h: 76 };
@@ -46,7 +48,8 @@ const POSES = {
 };
 
 function crc32(bytes) {
-  let c, crc = 0xffffffff;
+  let c,
+    crc = 0xffffffff;
   for (const b of bytes) {
     c = (crc ^ b) & 0xff;
     for (let k = 0; k < 8; k++) c = c & 1 ? 0xedb88320 ^ (c >>> 1) : c >>> 1;
@@ -69,8 +72,17 @@ function png(width, height, rgba) {
   header.writeUInt32BE(height, 4);
   header.set([8, 6, 0, 0, 0], 8); // 8-bit RGBA
   const rows = Buffer.alloc((width * 4 + 1) * height);
-  for (let y = 0; y < height; y++) Buffer.from(rgba.buffer, rgba.byteOffset + y * width * 4, width * 4).copy(rows, y * (width * 4 + 1) + 1);
-  return Buffer.concat([Buffer.from([137, 80, 78, 71, 13, 10, 26, 10]), chunk("IHDR", header), chunk("IDAT", deflateSync(rows, { level: 9 })), chunk("IEND", Buffer.alloc(0))]);
+  for (let y = 0; y < height; y++)
+    Buffer.from(rgba.buffer, rgba.byteOffset + y * width * 4, width * 4).copy(
+      rows,
+      y * (width * 4 + 1) + 1,
+    );
+  return Buffer.concat([
+    Buffer.from([137, 80, 78, 71, 13, 10, 26, 10]),
+    chunk("IHDR", header),
+    chunk("IDAT", deflateSync(rows, { level: 9 })),
+    chunk("IEND", Buffer.alloc(0)),
+  ]);
 }
 
 /** His art pixels in the crop, each SCALE x SCALE, optionally mirrored. */
@@ -81,7 +93,8 @@ function frame(art, mirrored) {
     for (let x = 0; x < CROP.w; x++) {
       const from = ((CROP.y + y) * WIDTH + CROP.x + (mirrored ? CROP.w - 1 - x : x)) * 4;
       for (let dy = 0; dy < SCALE; dy++) {
-        for (let dx = 0; dx < SCALE; dx++) out.set(art.subarray(from, from + 4), ((y * SCALE + dy) * w + x * SCALE + dx) * 4);
+        for (let dx = 0; dx < SCALE; dx++)
+          out.set(art.subarray(from, from + 4), ((y * SCALE + dy) * w + x * SCALE + dx) * 4);
       }
     }
   }
@@ -94,7 +107,8 @@ for (const [name, pose] of Object.entries(POSES)) {
   for (let y = 0; y < HEIGHT; y++) {
     for (let x = 0; x < WIDTH; x++) {
       const inside = x >= CROP.x && x < CROP.x + CROP.w && y >= CROP.y && y < CROP.y + CROP.h;
-      if (!inside && art[(y * WIDTH + x) * 4 + 3]) throw new Error(`pose ${name} draws outside the crop at ${x},${y}`);
+      if (!inside && art[(y * WIDTH + x) * 4 + 3])
+        throw new Error(`pose ${name} draws outside the crop at ${x},${y}`);
     }
   }
 }
@@ -107,5 +121,11 @@ for (const [name, pose] of Object.entries(POSES)) {
   writeFileSync(resolve(output, `${name}-r.png`), frame(art, true));
 }
 let commit = "unknown";
-try { commit = execFileSync("git", ["-C", source, "rev-parse", "--short", "HEAD"], { encoding: "utf8" }).trim(); } catch {}
-console.log(`wrote ${Object.keys(POSES).length * 2} frames to ${output} from felterra-deskmate ${commit}`);
+try {
+  commit = execFileSync("git", ["-C", source, "rev-parse", "--short", "HEAD"], {
+    encoding: "utf8",
+  }).trim();
+} catch {}
+console.log(
+  `wrote ${Object.keys(POSES).length * 2} frames to ${output} from felterra-deskmate ${commit}`,
+);

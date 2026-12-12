@@ -32,15 +32,25 @@ export default class Toast {
         if (p.action?.name) run(p.action.name, p.action.args ?? {});
         closeOverlay(p.overlay);
       })
-      .child(p.icon ? image(p.icon).w(16).h(16).flex_none() : statusDot(LEVEL[p.level] ?? "idle", { pulse: false }))
+      .child(
+        p.icon
+          ? image(p.icon).w(16).h(16).flex_none()
+          : statusDot(LEVEL[p.level] ?? "idle", { pulse: false }),
+      )
       .child(
         div()
           .flex_1()
           .min_w(0)
           .flex()
           .flex_col()
-          .child(div().truncate().child(p.title ?? ""))
-          .when(Boolean(p.body), (el) => el.child(div().truncate().text_color(t.muted).child(String(p.body).split("\n")[0]))),
+          .child(
+            div()
+              .truncate()
+              .child(p.title ?? ""),
+          )
+          .when(Boolean(p.body), (el) =>
+            el.child(div().truncate().text_color(t.muted).child(String(p.body).split("\n")[0])),
+          ),
       );
     return root(div().size_full()).child(panel(body, { bg: t.popover }));
   }

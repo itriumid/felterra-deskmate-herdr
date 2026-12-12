@@ -29,7 +29,11 @@ export default class Fireflies {
     this.why = null;
     // The states already waiting when the round starts, by agent and when they began: the same
     // agent finishing again later still ends the round.
-    this.calm = new Set(agents().filter((a) => a.status === "blocked" || a.status === "done").map(stateOf));
+    this.calm = new Set(
+      agents()
+        .filter((a) => a.status === "blocked" || a.status === "done")
+        .map(stateOf),
+    );
     if (checking()) return;
     this.task = cx.timer.every(450, (cx) => this.tick(cx));
   }
@@ -44,14 +48,25 @@ export default class Fireflies {
   tick(cx) {
     if (this.state !== "playing") return;
     const now = Date.now();
-    const news = agents().find((a) => (a.status === "blocked" || a.status === "done") && !this.calm.has(stateOf(a)));
-    if (news) this.stop(`${news.program?.name ?? "Your agent"} ${news.status === "blocked" ? "needs you" : "finished"}. The fireflies flew home.`);
+    const news = agents().find(
+      (a) => (a.status === "blocked" || a.status === "done") && !this.calm.has(stateOf(a)),
+    );
+    if (news)
+      this.stop(
+        `${news.program?.name ?? "Your agent"} ${news.status === "blocked" ? "needs you" : "finished"}. The fireflies flew home.`,
+      );
     else if (now >= this.ends) this.stop("Time's up.");
     else {
       this.flies = this.flies.filter((f) => now - f.born < LIFE && !f.caught);
       const { width, height } = this.size;
       for (let n = 0; n < 1 + Math.floor(Math.random() * 2); n++) {
-        this.flies.push({ id: Math.random().toString(36).slice(2), x: 16 + Math.random() * (width - 40), y: 40 + Math.random() * (height - 90), born: now, drift: 6 + Math.random() * 10 });
+        this.flies.push({
+          id: Math.random().toString(36).slice(2),
+          x: 16 + Math.random() * (width - 40),
+          y: 40 + Math.random() * (height - 90),
+          born: now,
+          drift: 6 + Math.random() * 10,
+        });
       }
     }
     cx.notify();
@@ -59,7 +74,8 @@ export default class Fireflies {
 
   render(cx) {
     const t = colors();
-    const left = this.state === "playing" ? Math.max(0, Math.ceil((this.ends - Date.now()) / 1000)) : 0;
+    const left =
+      this.state === "playing" ? Math.max(0, Math.ceil((this.ends - Date.now()) / 1000)) : 0;
     const field = div()
       .id("field")
       .size_full()
@@ -93,7 +109,9 @@ export default class Fireflies {
               this.caught++;
               cx.notify();
             })
-            .child(div().w(6).h(6).bg(t.ansi11).loop("opacity", { from: 0.45, to: 1, period: 700 })),
+            .child(
+              div().w(6).h(6).bg(t.ansi11).loop("opacity", { from: 0.45, to: 1, period: 700 }),
+            ),
         ),
       )
       .when(this.state !== "playing", (el) =>
@@ -106,12 +124,34 @@ export default class Fireflies {
             .items_center()
             .justify_center()
             .gap(10)
-            .child(div().text_size(BIG).line_height("36px").child(this.state === "over" ? `${this.caught} caught` : "Firefly Catch"))
-            .child(div().text_color(t.muted).child(this.why ?? "Click the fireflies before they fade."))
-            .when(this.best > 0, (x) => x.child(div().text_color(t.muted).child(`Best: ${this.best}`)))
-            .child(button("ff-go", this.state === "over" ? "Again" : "Start", (_e, cx) => this.start(cx), { primary: true })),
+            .child(
+              div()
+                .text_size(BIG)
+                .line_height("36px")
+                .child(this.state === "over" ? `${this.caught} caught` : "Firefly Catch"),
+            )
+            .child(
+              div()
+                .text_color(t.muted)
+                .child(this.why ?? "Click the fireflies before they fade."),
+            )
+            .when(this.best > 0, (x) =>
+              x.child(div().text_color(t.muted).child(`Best: ${this.best}`)),
+            )
+            .child(
+              button(
+                "ff-go",
+                this.state === "over" ? "Again" : "Start",
+                (_e, cx) => this.start(cx),
+                { primary: true },
+              ),
+            ),
         ),
       );
-    return gameFrame("fireflies", this.state === "playing" ? `${this.caught} caught · ${left}s` : "", field);
+    return gameFrame(
+      "fireflies",
+      this.state === "playing" ? `${this.caught} caught · ${left}s` : "",
+      field,
+    );
   }
 }

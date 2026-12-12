@@ -18,7 +18,14 @@ export const MEOW_AFTER = 2 * 60 * 1000;
 export const SWAT_AFTER = 10 * 60 * 1000;
 
 /** The idle antics, and how long each lasts. */
-export const ANTICS = { wash: 2600, yawn: 1800, "look-left": 1600, "look-right": 1600, "look-down": 1400, knead: 2400 };
+export const ANTICS = {
+  wash: 2600,
+  yawn: 1800,
+  "look-left": 1600,
+  "look-right": 1600,
+  "look-down": 1400,
+  knead: 2400,
+};
 
 /** A key that names one state of one agent, so dismissing it lasts until the state changes. */
 export const key = (a) => `${a.address}:${a.status}:${a.since ?? 0}`;
@@ -57,25 +64,53 @@ export function decide({ agents, spaces, quiet, options, now, dismissed = [] }) 
   const away = agents.filter((a) => !a.focused && !dismissed.includes(key(a)));
   const speaks = options.balloons !== "never";
 
-  if (quiet) return { spot: "corner", pose: "sleep", agent: null, level: 0, balloon: false, pace: 0 };
+  if (quiet)
+    return { spot: "corner", pose: "sleep", agent: null, level: 0, balloon: false, pace: 0 };
 
-  const blocked = away.filter((a) => a.status === "blocked").sort((a, b) => (a.since ?? now) - (b.since ?? now));
+  const blocked = away
+    .filter((a) => a.status === "blocked")
+    .sort((a, b) => (a.since ?? now) - (b.since ?? now));
   if (blocked.length) {
     const agent = blocked[0];
     const waited = now - (agent.since ?? now);
     const level = !options.escalate ? 0 : waited >= SWAT_AFTER ? 2 : waited >= MEOW_AFTER ? 1 : 0;
-    return { spot: agent.space, pose: ["alert", "grumpy", "swat"][level], agent, level, balloon: speaks, pace: 0 };
+    return {
+      spot: agent.space,
+      pose: ["alert", "grumpy", "swat"][level],
+      agent,
+      level,
+      balloon: speaks,
+      pace: 0,
+    };
   }
 
-  const done = away.filter((a) => a.status === "done").sort((a, b) => (b.since ?? 0) - (a.since ?? 0));
-  if (done.length) return { spot: done[0].space, pose: "happy", agent: done[0], level: 0, balloon: speaks, pace: 0 };
+  const done = away
+    .filter((a) => a.status === "done")
+    .sort((a, b) => (b.since ?? 0) - (a.since ?? 0));
+  if (done.length)
+    return {
+      spot: done[0].space,
+      pose: "happy",
+      agent: done[0],
+      level: 0,
+      balloon: speaks,
+      pace: 0,
+    };
 
   const working = agents.filter((a) => a.status === "working").length;
   if (working) {
     // One agent: a calm 520 ms a step; each more, 80 ms quicker, down to 200.
-    return { spot: shown, pose: "watch", agent: null, level: 0, balloon: false, pace: Math.max(350, 900 - 110 * (working - 1)) };
+    return {
+      spot: shown,
+      pose: "watch",
+      agent: null,
+      level: 0,
+      balloon: false,
+      pace: Math.max(350, 900 - 110 * (working - 1)),
+    };
   }
-  if (agents.length) return { spot: shown, pose: "rest", agent: null, level: 0, balloon: false, pace: 0 };
+  if (agents.length)
+    return { spot: shown, pose: "rest", agent: null, level: 0, balloon: false, pace: 0 };
   return { spot: shown, pose: "sleep", agent: null, level: 0, balloon: false, pace: 0 };
 }
 
@@ -89,17 +124,27 @@ export function changes(before, after) {
     const who = `${a.program?.name ?? a.app ?? "An agent"} in ${a.space_name}`;
     if (a.status === "blocked") out.push({ text: `${who} needed you.`, kind: "blocked", agent: a });
     else if (a.status === "done") out.push({ text: `${who} finished.`, kind: "done", agent: a });
-    else if (a.status === "working" && old !== undefined) out.push({ text: `${who} got to work.`, kind: "working", agent: a });
+    else if (a.status === "working" && old !== undefined)
+      out.push({ text: `${who} got to work.`, kind: "working", agent: a });
   }
   const now = new Set(after.map((a) => a.address));
-  for (const a of before) if (!now.has(a.address)) out.push({ text: `${a.program?.name ?? "An agent"} in ${a.space_name} left.`, kind: "info", agent: a });
+  for (const a of before)
+    if (!now.has(a.address))
+      out.push({
+        text: `${a.program?.name ?? "An agent"} in ${a.space_name} left.`,
+        kind: "info",
+        agent: a,
+      });
   return out;
 }
 
 /** What Tompel says in his balloon about an agent. */
 export function line(agent, level = 0) {
   const who = agent.program?.name ?? agent.app ?? "Your agent";
-  const where = agent.tab_name && agent.tab_name !== String(agent.tab_index) ? `${agent.space_name} › ${agent.tab_name}` : agent.space_name;
+  const where =
+    agent.tab_name && agent.tab_name !== String(agent.tab_index)
+      ? `${agent.space_name} › ${agent.tab_name}`
+      : agent.space_name;
   if (agent.status === "blocked") {
     return [
       `${who} in ${where} is waiting for you.`,
@@ -111,7 +156,8 @@ export function line(agent, level = 0) {
 }
 
 /** "A", "A and B", "A, B and C". */
-const listed = (names) => (names.length < 2 ? names.join("") : `${names.slice(0, -1).join(", ")} and ${names.at(-1)}`);
+const listed = (names) =>
+  names.length < 2 ? names.join("") : `${names.slice(0, -1).join(", ")} and ${names.at(-1)}`;
 
 /**
  * Whether to ask before closing a tab or space, and what to say. `running`: the programs still
