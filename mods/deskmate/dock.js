@@ -64,48 +64,58 @@ export default class Dock {
     setShared("deskmate.dismissed", [...this.dismissed().filter((k) => live.has(k)), key(agent)]);
   }
 
-  /** Lays the tiles out in rows; returns them with x, y, w and the spot Tompel would sit at. */
-  layout(width) {
+  /**
+   * Lays the tiles out in one row; returns them with x and w. `want` is a space that has to keep
+   * its tile (where Tompel is going), besides the shown space and tab.
+   */
+  layout(width, want) {
     const list = spaces();
-    const tiles = [];
     const narrow = width < 900;
-    const maxName = narrow ? 180 : 270;
-    for (const s of list) {
-      const name = fit(s.name, maxName);
-      const branch = !narrow && s.branch && s.branch !== s.name ? fit(s.branch, 165) : "";
-      const w = 8 + (hasDot(s.status) ? DOT_W + 6 : 0) + measure(name) + (branch ? 8 + measure(branch) : 0) + 8;
-      tiles.push({ kind: "space", id: s.id, space: s, name, branch, w: Math.ceil(w) });
-    }
-    const shown = list.find((s) => s.active);
-    for (const t of shown?.tabs ?? []) {
-      const name = fit(t.name, narrow ? 120 : 210);
-      tiles.push({ kind: "tab", id: t.id, tab: t, name, w: Math.ceil(8 + (hasDot(t.status) ? DOT_W + 6 : 0) + measure(name) + 8) });
-    }
+    const spaceName = narrow ? 180 : 270;
+    const tabName = narrow ? 120 : 210;
+    const dot = (status) => (hasDot(status) ? DOT_W + 6 : 0);
+    const spaceTile = (s, nameW, branchW) => {
+      const name = fit(s.name, nameW);
+      const branch = branchW && s.branch && s.branch !== s.name ? fit(s.branch, branchW) : "";
+      const w = 8 + dot(s.status) + measure(name) + (branch ? 8 + measure(branch) : 0) + 8;
+      return { kind: "space", id: s.id, space: s, name, branch, w: Math.ceil(w) };
+    };
+    const tabTile = (t, nameW) => {
+      const name = fit(t.name, nameW);
+      return { kind: "tab", id: t.id, tab: t, name, w: Math.ceil(8 + dot(t.status) + measure(name) + 8) };
+    };
+    const tabs = list.find((s) => s.active)?.tabs ?? [];
+    const tiles = [...list.map((s) => spaceTile(s, spaceName, narrow ? 0 : 165)), ...tabs.map((t) => tabTile(t, tabName))];
     const room = width - PAD * 2 - 150; // leave room for the games and notes buttons
     const newTab = { kind: "new", id: "new-tab", name: "+", w: 30 };
-    const span = (list) => list.reduce((sum, t) => sum + t.w + GAP, 0);
+    const span = (some) => some.reduce((sum, t) => sum + t.w + GAP, 0);
     let row = tiles;
-    let hidden = [];
     if (span(tiles) + newTab.w > room) {
-      // Too many for one row: the shown space and tab first, then the rest in order while
-      // they fit beside the "more" tile.
-      const more = { kind: "more", id: "more", w: Math.ceil(measure(`${tiles.length} more`) + 16) };
-      const active = (t) => (t.kind === "space" ? t.space.active : t.tab.active);
-      const keep = new Set(tiles.filter(active));
-      let used = span([...keep]) + more.w + GAP + newTab.w;
+      // Too many for one row. The tiles that must stay (the shown space and tab, and where
+      // Tompel is headed) go first, their names shortened until they fit beside "more" and
+      // the + tile; then the rest in order while there's room.
+      const must = (t) => (t.kind === "space" ? t.space.active || t.space.id === want : t.tab.active);
+      const moreW = Math.ceil(measure(`${tiles.length} more`) + 16);
+      const budget = room - newTab.w - moreW - GAP;
+      let kept = tiles.filter(must);
+      for (let squeeze = 0.9; span(kept) > budget && squeeze > 0.15; squeeze -= 0.1) {
+        kept = kept.map((t) => (t.kind === "space" ? spaceTile(t.space, spaceName * squeeze, 0) : tabTile(t.tab, tabName * squeeze)));
+      }
+      const byId = new Map(kept.map((t) => [t.id, t]));
+      let used = span(kept);
       for (const t of tiles) {
-        if (keep.has(t) || used + t.w + GAP > room) continue;
-        keep.add(t);
+        if (byId.has(t.id) || used + t.w + GAP > budget) continue;
+        byId.set(t.id, t);
         used += t.w + GAP;
       }
-      row = tiles.filter((t) => keep.has(t));
-      hidden = tiles.filter((t) => !keep.has(t));
-      more.name = `${hidden.length} more`;
-      more.w = Math.ceil(measure(more.name) + 16);
-      more.hidden = hidden;
-      row.push(more);
+      row = tiles.filter((t) => byId.has(t.id)).map((t) => byId.get(t.id));
+      const hidden = tiles.filter((t) => !byId.has(t.id));
+      if (hidden.length) {
+        const name = `${hidden.length} more`;
+        row.push({ kind: "more", id: "more", name, hidden, w: Math.ceil(measure(name) + 16) });
+      }
     }
-    row.push(newTab);
+    row = [...row, newTab];
     let x = PAD;
     for (const t of row) {
       t.x = x;
@@ -122,9 +132,6 @@ export default class Dock {
     const list = withSince(agents(), this.seen, now);
     const width = this.size.width || 1000;
     const height = this.size.height || 128;
-    const { tiles, rows } = this.layout(width);
-    const tilesTop = height - PAD / 2 - rows * (TILE_H + 4);
-    const size = tompelSize();
 
     // What changed since the last look: notes, sounds, and the "for everything" balloons.
     for (const c of changes(this.before, list)) {
@@ -135,6 +142,9 @@ export default class Dock {
 
     const state = decide({ agents: list, spaces: spaces(), quiet: quiet(), options: o, now, dismissed: this.dismissed() });
     this.state = state;
+    const { tiles, rows } = this.layout(width, state.spot);
+    const tilesTop = height - PAD / 2 - rows * (TILE_H + 4);
+    const size = tompelSize();
     const blocked = list.filter((a) => a.status === "blocked").length;
     if (blocked !== this.badge) {
       this.badge = blocked;

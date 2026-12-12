@@ -3,7 +3,7 @@
 // you think the peat smolders; uncover all the safe ground to win. Your first dig is always safe.
 
 import { div } from "gpui-kit";
-import { colors, button } from "../kit.js";
+import { colors, button, onDeep } from "../kit.js";
 import { gameFrame } from "./frame.js";
 
 const W = 12;
@@ -82,7 +82,7 @@ export default class Peat {
         .flex()
         .items_center()
         .justify_center();
-      if (c.open && c.peat) return el.bg(t.blocked).text_color(t.accent_foreground).child("▲");
+      if (c.open && c.peat) return el.bg(t.blocked).text_color(onDeep()).child("▲");
       if (c.open) return el.bg(t.canvas).text_color(smokeColor[c.smoke - 1] ?? t.muted).child(c.smoke ? String(c.smoke) : "");
       // Unturned ground: moss, lit along its top edge.
       return el

@@ -4,6 +4,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
+import { ACCENT_EDGE } from "../mods/deskmate/palette.js";
 
 const luminance = (hex) => {
   const [r, g, b] = [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16) / 255).map((c) => (c <= 0.03928 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4));
@@ -34,11 +35,12 @@ for (const name of ["deskmate", "deskmate-light"]) {
   });
   test(`${name}: the pairs the mod draws`, () => {
     // Pink as a line: the dark theme's own pink, the light theme's deep rose (kit.accentLine).
-    const line = name === "deskmate" ? c.accent : theme.ansi[1];
+    const line = ACCENT_EDGE[name === "deskmate" ? "dark" : "light"];
     for (const bg of ["canvas", "surface", "popover", "selected"]) assert.ok(ratio(line, c[bg]) >= 3, `line on ${bg}: ${ratio(line, c[bg]).toFixed(2)}`);
-    // Text on a close button's hover (kit.onBlocked).
-    const onBlocked = name === "deskmate" ? c.accent_foreground : c.solid_foreground;
-    assert.ok(ratio(onBlocked, c.blocked) >= 4.5, `text on blocked: ${ratio(onBlocked, c.blocked).toFixed(2)}`);
+    // Text on a deep fill (kit.onDeep): close buttons' hover and revealed peat on the blocked
+    // color, the Great Tiger's face on sand (ANSI 3).
+    const onDeep = name === "deskmate" ? c.accent_foreground : c.solid_foreground;
+    for (const fill of [c.blocked, theme.ansi[3]]) assert.ok(ratio(onDeep, fill) >= 4.5, `text on ${fill}: ${ratio(onDeep, fill).toFixed(2)}`);
     // The menu's keyboard row: the ring on the selected fill.
     assert.ok(ratio(c.ring, c.selected) >= 3, `ring on selected: ${ratio(c.ring, c.selected).toFixed(2)}`);
   });

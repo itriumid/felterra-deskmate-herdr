@@ -5,7 +5,7 @@
 
 import { div, image, svg } from "gpui-kit";
 import { panes, props, run, openOverlay, home, setShared } from "herdr";
-import { colors, root, fit, measure, statusDot, options, tompelImage , onBlocked } from "./kit.js";
+import { colors, root, fit, measure, statusDot, options, tompelImage, onDeep } from "./kit.js";
 
 export function where(cwd) {
   if (!cwd) return "";
@@ -115,7 +115,7 @@ export default class PaneBar {
                 .justify_center()
                 .cursor_pointer()
                 .tooltip(tip)
-                .hover((s) => s.bg(k === "close" ? t.blocked : on ? t.selected : t.hover).text_color(k === "close" ? onBlocked() : t.foreground))
+                .hover((s) => s.bg(k === "close" ? t.blocked : on ? t.selected : t.hover).text_color(k === "close" ? onDeep() : t.foreground))
                 .on_mouse_down("left", (_e, cx) => cx.stop_propagation())
                 .on_click((_e, cx) => {
                   cx.stop_propagation();

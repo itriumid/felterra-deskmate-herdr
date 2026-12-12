@@ -75,10 +75,22 @@ export function theme(scheme) {
 export const FILES = { dark: "themes/deskmate.json", light: "themes/deskmate-light.json" };
 export const render = (scheme) => `${JSON.stringify(theme(scheme), null, 2)}\n`;
 
+/**
+ * The palette colors the mod needs that a Herdr theme has no name for. A mod can't import the
+ * package at run time, so they're written into the mod.
+ */
+export const MODULE = "mods/deskmate/palette.js";
+export const renderModule = () =>
+  `// Written by tools/build-themes.mjs from @itrium/palettes. Do not edit.\n` +
+  `/** Pink as a line: Rhodonite's accent edge, by scheme. */\n` +
+  `export const ACCENT_EDGE = ${JSON.stringify({ dark: tokens("dark")["accent-edge"], light: tokens("light")["accent-edge"] })};\n`;
+
 if (process.argv[1] === fileURLToPath(import.meta.url)) {
   const root = new URL("..", import.meta.url);
   for (const [scheme, file] of Object.entries(FILES)) {
     writeFileSync(new URL(file, root), render(scheme));
     console.log(`Wrote ${file}`);
   }
+  writeFileSync(new URL(MODULE, root), renderModule());
+  console.log(`Wrote ${MODULE}`);
 }

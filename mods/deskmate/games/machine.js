@@ -11,7 +11,7 @@
 
 import { div } from "gpui-kit";
 import { checking } from "herdr";
-import { colors, button, BIG } from "../kit.js";
+import { colors, button, BIG, onDeep, accentLine } from "../kit.js";
 import { gameFrame } from "./frame.js";
 
 const W = 340;
@@ -208,12 +208,12 @@ export default class Machine {
         .h(b.r * 2)
         .rounded(b.r)
         .border(3)
-        .border_color(lit(b.kind) && Math.abs((this.flash?.x ?? -1) - b.x) < 1 ? t.foreground : t.accent)
+        .border_color(lit(b.kind) && Math.abs((this.flash?.x ?? -1) - b.x) < 1 ? t.foreground : accentLine())
         .bg(b.kind === "tiger" ? t.ansi3 : t.ansi1)
         .flex()
         .items_center()
         .justify_center()
-        .text_color(t.accent_foreground)
+        .text_color(onDeep())
         .tooltip(b.name)
         .child(b.kind === "tiger" ? "o_O" : ""),
     );

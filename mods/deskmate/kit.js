@@ -5,6 +5,7 @@
 import { div, image } from "gpui-kit";
 import { theme, layoutOptions, settings, shared, setShared, playSound } from "herdr";
 import { ADVANCES, SPACE, LINE_HEIGHT } from "./metrics.js";
+import { ACCENT_EDGE } from "./palette.js";
 import { GAMES, gameWindow } from "./games/list.js";
 
 export const FONT = "Itrium Pixel";
@@ -128,12 +129,15 @@ export function statusColor(status) {
 }
 
 /**
- * Pink as a line (an underline, an outline) on the light theme is deep rose: pastel pink on a
- * light surface is too faint to see. The dark theme keeps its pink.
+ * Pink as a line (an underline, an outline): Rhodonite's accent edge, the deep rose #C46475 on
+ * the light theme, where pastel pink is too faint to see, and the pink itself on dark.
  */
-export const accentLine = () => (dark() ? colors().accent : colors().ansi1);
-/** Text on the blocked color, as on a close button's hover: white on the light theme's deep rose. */
-export const onBlocked = () => (dark() ? colors().accent_foreground : colors().solid_foreground);
+export const accentLine = () => ACCENT_EDGE[dark() ? "dark" : "light"];
+/**
+ * Text on a deep status fill (the blocked rose, the sand of the Great Tiger): white on the light
+ * theme's deep colors, graphite on the dark theme's pastels.
+ */
+export const onDeep = () => (dark() ? colors().accent_foreground : colors().solid_foreground);
 
 /** Each status has its own glyph, so it doesn't rest on color alone. */
 const GLYPH = { working: "•", blocked: "!", done: "✓", idle: "–" };
