@@ -42,11 +42,25 @@ export function closePane(p) {
   });
 }
 
+/**
+ * The buttons' icons, drawn in pixels: Itrium Pixel has no box-drawing shapes, so characters like
+ * ▯ came out as fallback boxes. Each is a 14 × 12 window with a 2 px outline, in `color`:
+ * split right has a line down its middle, split down one across, zoom a thick title bar. Close
+ * keeps the font's ×, which it has.
+ */
+function buttonIcon(kind, color) {
+  if (kind === "close") return div().child("×");
+  const box = div().relative().w(14).h(12).border(2).border_color(color);
+  if (kind === "split-right") return box.child(div().absolute().top(0).left(4).w(2).h(8).bg(color));
+  if (kind === "split-down") return box.child(div().absolute().top(3).left(0).w(10).h(2).bg(color));
+  return box.child(div().absolute().top(0).left(0).w(10).h(2).bg(color));
+}
+
 const BUTTONS = [
-  ["split-right", "Split right", "▯▯"],
-  ["split-down", "Split down", "▭"],
-  ["zoom", "Zoom", "□"],
-  ["close", "Close", "×"],
+  ["split-right", "Split right"],
+  ["split-down", "Split down"],
+  ["zoom", "Zoom"],
+  ["close", "Close"],
 ];
 
 export default class PaneBar {
@@ -99,7 +113,7 @@ export default class PaneBar {
           .flex_none()
           .h_full()
           .children(
-            BUTTONS.map(([k, tip, glyph]) =>
+            BUTTONS.map(([k, tip]) =>
               div()
                 .id(`pb-${k}`)
                 .w(22)
@@ -115,7 +129,7 @@ export default class PaneBar {
                   cx.stop_propagation();
                   act[k]();
                 })
-                .child(glyph),
+                .child(buttonIcon(k, fg)),
             ),
           ),
       );

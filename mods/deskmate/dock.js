@@ -1,7 +1,7 @@
-// The dock: the desk's bottom edge. Spaces are tiles (name, branch, their agents' state), then
-// the shown space's tabs, then a + for a new tab. Tompel lives on top of the tiles and walks to
-// whatever needs you (tompel.js decides; this draws). His speech balloon sits beside him on the
-// same ledge, so it never covers your work.
+// The dock: the desk's bottom edge. Spaces are tiles (name, their agents' state), then the shown
+// space's tabs (name, branch, state), then a + for a new tab. Tompel lives on top of the tiles
+// and walks to whatever needs you (tompel.js decides; this draws). His speech balloon sits beside
+// him on the same ledge, so it never covers your work.
 //
 // Tiles are laid out here to the pixel (kit.measure), not by flexbox, so the dock knows where
 // every tile's middle is and Tompel can walk to it. They keep to one row, the one Tompel sits
@@ -9,7 +9,7 @@
 // shorten first. The shown space and tab always keep their tiles.
 
 import { div } from "gpui-kit";
-import { agents, spaces, run, shared, setShared, setBadge, openOverlay, checking } from "herdr";
+import { agents, spaces, panes, run, shared, setShared, setBadge, openOverlay, checking } from "herdr";
 import { timer, startTimer, stopTimer, gameItems, colors, options, measure, fit, root, button, statusDot, hasDot, DOT_W, accentLine, tompelImage, tompelSize, sound, note, quiet, setQuiet, panel } from "./kit.js";
 import { decide, changes, line, key, withSince, ANTICS } from "./tompel.js";
 
@@ -77,18 +77,25 @@ export default class Dock {
     const spaceName = narrow ? 180 : 270;
     const tabName = narrow ? 120 : 210;
     const dot = (status) => (hasDot(status) ? DOT_W + 6 : 0);
-    const spaceTile = (s, nameW, branchW) => {
+    const spaceTile = (s, nameW) => {
       const name = fit(s.name, nameW);
-      const branch = branchW && s.branch && s.branch !== s.name ? fit(s.branch, branchW) : "";
-      const w = 8 + dot(s.status) + measure(name) + (branch ? 8 + measure(branch) : 0) + 8;
-      return { kind: "space", id: s.id, space: s, name, branch, w: Math.ceil(w) };
+      return { kind: "space", id: s.id, space: s, name, w: Math.ceil(8 + dot(s.status) + measure(name) + 8) };
     };
-    const tabTile = (t, nameW) => {
+    // A tab's branch is the one its focused pane is on, else its first pane's that has one.
+    const all = panes();
+    const branchOf = (tab) => {
+      const own = all.filter((p) => p.tab === tab.id && p.branch);
+      return (own.find((p) => p.focused) ?? own[0])?.branch ?? null;
+    };
+    const tabTile = (t, nameW, branchW) => {
       const name = fit(t.name, nameW);
-      return { kind: "tab", id: t.id, tab: t, name, w: Math.ceil(8 + dot(t.status) + measure(name) + 8) };
+      const b = branchW ? branchOf(t) : null;
+      const branch = b && b !== t.name ? fit(b, branchW) : "";
+      const w = 8 + dot(t.status) + measure(name) + (branch ? 8 + measure(branch) : 0) + 8;
+      return { kind: "tab", id: t.id, tab: t, name, branch, w: Math.ceil(w) };
     };
     const tabs = list.find((s) => s.active)?.tabs ?? [];
-    const tiles = [...list.map((s) => spaceTile(s, spaceName, narrow ? 0 : 165)), ...tabs.map((t) => tabTile(t, tabName))];
+    const tiles = [...list.map((s) => spaceTile(s, spaceName)), ...tabs.map((t) => tabTile(t, tabName, narrow ? 0 : 165))];
     const room = width - PAD * 2 - 150; // leave room for the games and notes buttons
     const newTab = { kind: "new", id: "new-tab", name: "+", w: 30 };
     const span = (some) => some.reduce((sum, t) => sum + t.w + GAP, 0);
@@ -102,7 +109,7 @@ export default class Dock {
       const budget = room - newTab.w - moreW - GAP;
       let kept = tiles.filter(must);
       for (let squeeze = 0.9; span(kept) > budget && squeeze > 0.15; squeeze -= 0.1) {
-        kept = kept.map((t) => (t.kind === "space" ? spaceTile(t.space, spaceName * squeeze, 0) : tabTile(t.tab, tabName * squeeze)));
+        kept = kept.map((t) => (t.kind === "space" ? spaceTile(t.space, spaceName * squeeze) : tabTile(t.tab, tabName * squeeze, 0)));
       }
       const byId = new Map(kept.map((t) => [t.id, t]));
       let used = span(kept);
@@ -275,7 +282,8 @@ export default class Dock {
           ]);
         })
         .when(hasDot(x.tab.status), (el) => el.child(statusDot(x.tab.status)))
-        .child(x.name);
+        .child(x.name)
+        .when(Boolean(x.branch), (el) => el.child(div().text_color(t.muted).child(x.branch)));
     }
     const s = x.space;
     const wanted = state.agent?.space === s.id;
@@ -287,8 +295,7 @@ export default class Dock {
       .px(8)
       .gap(6)
       .when(hasDot(s.status), (el) => el.child(statusDot(s.status, { onAccent: s.active })))
-      .child(div().text_color(s.active ? t.accent_foreground : t.foreground).child(x.name))
-      .when(Boolean(x.branch), (el) => el.child(div().text_color(s.active ? t.accent_foreground : t.muted).child(x.branch)));
+      .child(div().text_color(s.active ? t.accent_foreground : t.foreground).child(x.name));
     return panel(inner, { shadow: 2, bg: s.active ? t.accent : t.surface, edge: s.active ? t.accent : t.border })
       .id(`tile-${x.id}`)
       .absolute()
