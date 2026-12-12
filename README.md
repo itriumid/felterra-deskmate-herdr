@@ -50,8 +50,24 @@ escalation, confirmations (only when something's running, always, never), idle a
 and Tompel's size (small, medium, large). Light and dark switch from the top bar; right-click there
 to follow the system again.
 
-It works on tall screens as well as wide ones: the dock wraps its tiles and the panes follow
-Herdr's own layout.
+It works on tall screens as well as wide ones: the dock keeps to one row, the names shorten, and
+the spaces and tabs that don't fit wait behind a "more" tile. The panes follow Herdr's own layout.
+
+## Light mode and terminal programs
+
+The light theme's terminal colors are Rhodonite's, the same sixteen as the Rhodonite terminal
+themes, and every one meant for text reads on the light background. White isn't one of them:
+by convention it's a background shade on a light theme. A program that assumes a dark background
+and draws its quiet text in white, often dimmed as well, all but disappears there.
+
+Claude Code is the one you'll meet first. Its `dark-ansi` theme draws secondary text (tool output,
+diff punctuation) that way, so in light mode it fades to near-white. Set its theme to
+**Auto (match terminal)** with `/theme` (`"theme": "auto"` in `~/.claude/settings.json`): it
+detects whether the terminal's background is light or dark and follows when it changes. Its own
+colors replace Rhodonite's then. If you'd rather keep Rhodonite's, pick
+**Light mode (ANSI colors only)** while you're in light mode and switch back to the dark one
+after, or set Herdr's `minimum_contrast` (Settings, or `settings.json`) to about 2 so Herdr darkens
+any text too faint to read, in every program, at the cost of flattening faint text to full black.
 
 ## Install
 
