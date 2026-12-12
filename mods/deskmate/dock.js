@@ -322,20 +322,19 @@ export default class Dock {
     const pose = this.flash && Date.now() < this.flash.until ? this.flash.pose : walking ? "walk" : breakTime ? "yawn" : this.antic && state.pose === "rest" ? this.antic : state.pose;
     const top = tilesTop - 4 - size + 2; // sitting on the ledge
     const step = walking ? 220 : state.pace;
-    const layer = (p, period, low = -20, high = 21) =>
-      tompelImage(p, size, this.facingRight).absolute().top(0).left(0).loop("opacity", { from: low, to: high, period, easing: "linear" });
+    // Two frames take turns: opacity runs far past 0..1 so each switch is almost instant, and
+    // the second frame's loop is the first's turned around, so only one is ever showing. (With
+    // the first frame always drawn, its tail showed beside the second frame's.)
+    const pair = (a, b, period, low = -20, high = 21) => [
+      tompelImage(a, size, this.facingRight).absolute().top(0).left(0).loop("opacity", { from: 1 - low, to: 1 - high, period, easing: "linear" }),
+      tompelImage(b, size, this.facingRight).absolute().top(0).left(0).loop("opacity", { from: low, to: high, period, easing: "linear" }),
+    ];
     let base;
     let over = null;
-    if (pose === "watch") {
-      base = tompelImage("watch-left", size, this.facingRight);
-      over = layer("watch-right", step);
-    } else if (pose === "walk") {
-      base = tompelImage("stomp-left", size, this.facingRight);
-      over = layer("stomp-right", step);
-    } else if (pose === "rest") {
-      base = tompelImage("rest", size, this.facingRight);
-      over = layer("blink", 4200, -60, 1);
-    } else base = tompelImage(pose, size, this.facingRight);
+    if (pose === "watch") [base, over] = pair("watch-left", "watch-right", step);
+    else if (pose === "walk") [base, over] = pair("stomp-left", "stomp-right", step);
+    else if (pose === "rest") [base, over] = pair("rest", "blink", 4200, -60, 1);
+    else base = tompelImage(pose, size, this.facingRight);
     return div()
       .id("tompel")
       .absolute()
