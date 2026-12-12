@@ -50,6 +50,11 @@ escalation, confirmations (only when something's running, always, never), idle a
 and Tompel's size (small, medium, large). Light and dark switch from the top bar; right-click there
 to follow the system again.
 
+It comes in Itrium's Rhodonite, and in Catppuccin Mocha, Macchiato and Frappé, each with Latte for
+light mode. Pick one in Herdr's theme picker (Settings › Look); Tompel, the dock and the games follow
+it. The Catppuccin colors are adapted where they'd be too faint to read, as `@itrium/palettes`
+writes down.
+
 The top bar is yours to arrange too. Each part of it but the menu can be switched off: where you
 are, the agent board, the focus timer, the light and dark switch, the date and the time. The date
 reads "Sat 12 Dec", "12 Dec" or "2026-12-12", the time "1:34 PM" or "13:34". On a Mac it can also
@@ -93,7 +98,7 @@ Then pick Deskmate in Settings › Look.
 
 The same promise as Deskmate: Tompel knows _that_ something happened, never _what_ you typed. Herdr
 doesn't hand keystrokes to mods, and this one doesn't ask. It reads agent states, space and tab
-names, and the settings above, and sends nothing anywhere.
+names, the branches Herdr shows on tabs, and the settings above, and sends nothing anywhere.
 
 The top bar's meters are the one place it runs programs, and only the ones you switch on: macOS's
 own `top` for the processor, `vm_stat` and `sysctl` for memory, `df` for storage and `pmset` for

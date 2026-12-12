@@ -25,7 +25,9 @@ mode=${1:-}
 put "$mode" "$here/layouts/deskmate.json" "$home/layouts/deskmate.json"
 put "$mode" "$here/layouts/deskmate.svg" "$home/layouts/deskmate.svg"
 put "$mode" "$here/mods/deskmate" "$home/mods/deskmate"
-put "$mode" "$here/themes/deskmate.json" "$home/themes/deskmate.json"
-put "$mode" "$here/themes/deskmate-light.json" "$home/themes/deskmate-light.json"
+# Every theme: Rhodonite's, the layout's own, and the Catppuccin flavors for Herdr's theme picker.
+for theme in "$here"/themes/*.json; do
+  put "$mode" "$theme" "$home/themes/$(basename "$theme")"
+done
 echo "Installed into $home. Pick Deskmate in Herdr's Settings › Look, or run:"
 echo "  herdr-app do layout.switch '{\"name\":\"deskmate\"}'"

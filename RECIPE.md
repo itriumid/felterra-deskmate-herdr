@@ -12,7 +12,9 @@ wait.
 ## What you see
 
 Top to bottom, in one column, in the Itrium Pixel font at 16.5 px with 20 px lines, in two themes
-(dark and light) built from Itrium's Rhodonite palette:
+(dark and light) built from Itrium's Rhodonite palette. Six more, Catppuccin Mocha, Macchiato and
+Frappé, each with Latte for light, are in Herdr's theme picker; everything below takes its colors
+from the theme, so it follows whichever is picked:
 
 - **The top bar** (34 px, the `chrome` color, a 2 px `border` line under it; dragging it moves the
   window). Left: 78 px for the macOS window buttons (4 px in full screen), then the menu item
@@ -150,7 +152,12 @@ way he walks. He never does anything to your work on his own.
   stomp-right, swat, wash, watch-left, watch-right and yawn, drawn by `tools/render-tompel.mjs`
   from Felterra: Deskmate's sprites. The font, `fonts/ItriumPixel.ttf`, and its advances,
   `metrics.js`, come from `tools/build-font.mjs`; the themes and `palette.js` from
-  `tools/build-themes.mjs` and `@itrium/palettes`.
+  `tools/build-themes.mjs` and `@itrium/palettes`: a dark and a light theme for each of its
+  palettes, from its interface tokens and its `PALETTE_CODE_COLORS` (the sixteen terminal colors;
+  yellow, red, green and bright black are the working, blocked, done and idle colors). A
+  selected row and the light canvas are the accent tinted into the surface, as far as text still
+  reads on it. `palette.js` keys each theme's accent line by "scheme:accent", since a mod sees
+  only the theme's colors.
 
 ## Watch out
 
