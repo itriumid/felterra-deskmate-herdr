@@ -176,10 +176,12 @@ export function statusColor(status) {
 }
 
 /**
- * Pink as a line (an underline, an outline): Rhodonite's accent edge, the deep rose #C46475 on
- * the light theme, where pastel pink is too faint to see, and the pink itself on dark.
+ * The accent as a line (an underline, an outline): the theme's accent edge, found by its accent.
+ * On light Rhodonite that's the deep rose #C46475, where pastel pink is too faint to see; the
+ * Catppuccin themes draw lines in their mauve.
  */
-export const accentLine = () => ACCENT_EDGE[dark() ? "dark" : "light"];
+export const accentLine = () =>
+  ACCENT_EDGE[`${dark() ? "dark" : "light"}:${colors().accent}`] ?? colors().accent;
 /**
  * Text on a deep status fill (the blocked rose, the sand of the Great Tiger): white on the light
  * theme's deep colors, graphite on the dark theme's pastels.

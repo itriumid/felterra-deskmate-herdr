@@ -50,6 +50,11 @@ escalation, confirmations (only when something's running, always, never), idle a
 and Tompel's size (small, medium, large). Light and dark switch from the top bar; right-click there
 to follow the system again.
 
+It comes in Itrium's Rhodonite, and in Catppuccin Mocha, Macchiato and Frappé, each with Latte for
+light mode. Pick one in Herdr's theme picker (Settings › Look); Tompel, the dock and the games follow
+it. The Catppuccin colors are adapted where they'd be too faint to read, as `@itrium/palettes`
+writes down.
+
 The top bar is yours to arrange too. Each part of it but the menu can be switched off: where you
 are, the agent board, the focus timer, the light and dark switch, the date and the time. The date
 reads "Sat 12 Dec", "12 Dec" or "2026-12-12", the time "1:34 PM" or "13:34". On a Mac it can also
