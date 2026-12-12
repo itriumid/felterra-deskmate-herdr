@@ -6,7 +6,7 @@ on:
   workflow_dispatch:
     inputs:
       dry_run:
-        description: 'List planned changes without creating/updating/deleting anything'
+        description: "List planned changes without creating/updating/deleting anything"
         type: boolean
         default: false
 

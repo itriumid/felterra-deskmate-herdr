@@ -17,7 +17,12 @@ export default class Peat {
   }
 
   reset() {
-    this.cells = Array.from({ length: W * H }, () => ({ peat: false, open: false, dam: false, smoke: 0 }));
+    this.cells = Array.from({ length: W * H }, () => ({
+      peat: false,
+      open: false,
+      dam: false,
+      smoke: 0,
+    }));
     this.started = false;
     this.over = null; // "won" | "lost"
   }
@@ -38,11 +43,12 @@ export default class Peat {
   near(i) {
     const [x, y] = [i % W, Math.floor(i / W)];
     const out = [];
-    for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++) {
-      if (!dx && !dy) continue;
-      const [nx, ny] = [x + dx, y + dy];
-      if (nx >= 0 && ny >= 0 && nx < W && ny < H) out.push(ny * W + nx);
-    }
+    for (let dy = -1; dy <= 1; dy++)
+      for (let dx = -1; dx <= 1; dx++) {
+        if (!dx && !dy) continue;
+        const [nx, ny] = [x + dx, y + dy];
+        if (nx >= 0 && ny >= 0 && nx < W && ny < H) out.push(ny * W + nx);
+      }
     return out;
   }
 
@@ -69,7 +75,16 @@ export default class Peat {
 
   render(_cx) {
     const t = colors();
-    const smokeColor = [t.ansi4, t.ansi2, t.ansi1, t.ansi5, t.ansi3, t.ansi6, t.foreground, t.muted];
+    const smokeColor = [
+      t.ansi4,
+      t.ansi2,
+      t.ansi1,
+      t.ansi5,
+      t.ansi3,
+      t.ansi6,
+      t.foreground,
+      t.muted,
+    ];
     const dams = this.cells.filter((c) => c.dam).length;
     const cells = this.cells.map((c, i) => {
       const el = div()
@@ -83,7 +98,11 @@ export default class Peat {
         .items_center()
         .justify_center();
       if (c.open && c.peat) return el.bg(t.blocked).text_color(onDeep()).child("▲");
-      if (c.open) return el.bg(t.canvas).text_color(smokeColor[c.smoke - 1] ?? t.muted).child(c.smoke ? String(c.smoke) : "");
+      if (c.open)
+        return el
+          .bg(t.canvas)
+          .text_color(smokeColor[c.smoke - 1] ?? t.muted)
+          .child(c.smoke ? String(c.smoke) : "");
       // Unturned ground: moss, lit along its top edge.
       return el
         .bg(t.ansi2)
@@ -100,9 +119,16 @@ export default class Peat {
           if (!this.over) c.dam = !c.dam;
           cx.notify();
         })
-        .child(c.dam ? div().w(12).h(6).bg(t.accent_foreground).border_t(2).border_color(t.accent) : "");
+        .child(
+          c.dam ? div().w(12).h(6).bg(t.accent_foreground).border_t(2).border_color(t.accent) : "",
+        );
     });
-    const message = this.over === "won" ? "The fires are out. The Keepers nod." : this.over === "lost" ? "Smoke everywhere. The Keepers sigh." : "Click to dig. Right-click to dam.";
+    const message =
+      this.over === "won"
+        ? "The fires are out. The Keepers nod."
+        : this.over === "lost"
+          ? "Smoke everywhere. The Keepers sigh."
+          : "Click to dig. Right-click to dam.";
     const board = div()
       .size_full()
       .flex()
@@ -110,14 +136,26 @@ export default class Peat {
       .items_center()
       .gap(8)
       .pt(8)
-      .child(div().relative().w(W * CELL - 2).h(H * CELL - 2).children(cells))
+      .child(
+        div()
+          .relative()
+          .w(W * CELL - 2)
+          .h(H * CELL - 2)
+          .children(cells),
+      )
       .child(
         div()
           .flex()
           .items_center()
           .gap(8)
-          .child(div().text_color(this.over === "lost" ? t.blocked : this.over === "won" ? t.done : t.muted).child(message))
-          .when(Boolean(this.over), (el) => el.child(button("peat-again", "Again", () => this.reset(), { primary: true }))),
+          .child(
+            div()
+              .text_color(this.over === "lost" ? t.blocked : this.over === "won" ? t.done : t.muted)
+              .child(message),
+          )
+          .when(Boolean(this.over), (el) =>
+            el.child(button("peat-again", "Again", () => this.reset(), { primary: true })),
+          ),
       );
     return gameFrame("peat", `${PEAT - dams} left`, board);
   }

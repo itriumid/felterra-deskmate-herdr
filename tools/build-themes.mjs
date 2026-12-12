@@ -15,14 +15,24 @@ const stylesheet = readFileSync(STYLESHEET_URL, "utf8");
 /** Rhodonite's tokens for a scheme, without the leading dashes: bg, surface, text, accent… */
 function tokens(scheme) {
   const all = tokensFor(stylesheet, { palette: "rhodonite", theme: scheme, system: scheme });
-  return Object.fromEntries(Object.entries(all).filter(([name]) => name.startsWith("--")).map(([name, value]) => [name.slice(2), value]));
+  return Object.fromEntries(
+    Object.entries(all)
+      .filter(([name]) => name.startsWith("--"))
+      .map(([name, value]) => [name.slice(2), value]),
+  );
 }
 
 /** `a` laid over `b` at `amount` (0 to 1), as hex. */
 function mix(a, b, amount) {
   const rgb = (hex) => [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16));
   const [x, y] = [rgb(a), rgb(b)];
-  return `#${x.map((c, i) => Math.round(c * amount + y[i] * (1 - amount)).toString(16).padStart(2, "0")).join("")}`;
+  return `#${x
+    .map((c, i) =>
+      Math.round(c * amount + y[i] * (1 - amount))
+        .toString(16)
+        .padStart(2, "0"),
+    )
+    .join("")}`;
 }
 
 const ORDER = ["black", "red", "green", "yellow", "blue", "magenta", "cyan", "white"];
@@ -31,7 +41,9 @@ export function theme(scheme) {
   const t = tokens(scheme);
   const code = CODE_COLORS[scheme].terminal;
   const dark = scheme === "dark";
-  const ansi = [...ORDER, ...ORDER.map((n) => `bright${n[0].toUpperCase()}${n.slice(1)}`)].map((n) => code[n]);
+  const ansi = [...ORDER, ...ORDER.map((n) => `bright${n[0].toUpperCase()}${n.slice(1)}`)].map(
+    (n) => code[n],
+  );
   return {
     background: t.bg,
     foreground: t.text,

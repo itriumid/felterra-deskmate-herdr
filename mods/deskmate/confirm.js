@@ -34,8 +34,19 @@ export default class Confirm {
           .gap(10)
           .flex_1()
           .min_w(0)
-          .child(div().w_full().text_size(BIG).line_height("36px").child(p.title ?? "Sure?"))
-          .child(div().w_full().text_color(t.muted).child(p.text ?? ""))
+          .child(
+            div()
+              .w_full()
+              .text_size(BIG)
+              .line_height("36px")
+              .child(p.title ?? "Sure?"),
+          )
+          .child(
+            div()
+              .w_full()
+              .text_color(t.muted)
+              .child(p.text ?? ""),
+          )
           .child(
             div()
               .flex()

@@ -57,7 +57,12 @@ export function parseBattery(text) {
 export function parseMemory(text, total) {
   const page = Number(/page size of (\d+) bytes/.exec(text ?? "")?.[1]);
   const pages = (label) => Number(new RegExp(`${label}:\\s+(\\d+)`).exec(text)?.[1]);
-  const parts = [pages("Anonymous pages"), pages("Pages purgeable"), pages("Pages wired down"), pages("Pages occupied by compressor")];
+  const parts = [
+    pages("Anonymous pages"),
+    pages("Pages purgeable"),
+    pages("Pages wired down"),
+    pages("Pages occupied by compressor"),
+  ];
   if (!page || !total || parts.some(Number.isNaN)) return null;
   const [anonymous, purgeable, wired, compressed] = parts;
   const used = (anonymous - purgeable + wired + compressed) * page;

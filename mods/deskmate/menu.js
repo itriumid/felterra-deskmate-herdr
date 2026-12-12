@@ -37,7 +37,14 @@ export default class Menu {
     const move = (by) => {
       if (!choosable.length) return;
       const k = choosable.indexOf(this.at);
-      this.at = choosable[k < 0 ? (by > 0 ? 0 : choosable.length - 1) : (k + by + choosable.length) % choosable.length];
+      this.at =
+        choosable[
+          k < 0
+            ? by > 0
+              ? 0
+              : choosable.length - 1
+            : (k + by + choosable.length) % choosable.length
+        ];
     };
     const w = Math.max(200, ...items.map((i) => Math.ceil(measure(i.label ?? "") + 32)));
     const rows = items.map((it, i) =>
@@ -64,6 +71,12 @@ export default class Menu {
       cx.stop_propagation();
       cx.notify();
     };
-    return root(div().id("menu").w(w + 6).track_focus(this.focus).on_key_down(keys)).child(panel(div().py(4).flex().flex_col().children(rows), { bg: t.popover, fill: false }));
+    return root(
+      div()
+        .id("menu")
+        .w(w + 6)
+        .track_focus(this.focus)
+        .on_key_down(keys),
+    ).child(panel(div().py(4).flex().flex_col().children(rows), { bg: t.popover, fill: false }));
   }
 }

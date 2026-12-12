@@ -26,7 +26,14 @@ export const CONFIRM_W = 480;
  * Opens Tompel's confirmation (confirm.js) with `p` as its props: title, text, command, args,
  * yes. Herdr's own dialog is narrower than the panel, so it's told the width (plus the shadow).
  */
-export const confirmDialog = (p) => openOverlay({ mod: "deskmate", kind: "dialog", frame: "none", width: CONFIRM_W + 4, props: { role: "confirm", ...p } });
+export const confirmDialog = (p) =>
+  openOverlay({
+    mod: "deskmate",
+    kind: "dialog",
+    frame: "none",
+    width: CONFIRM_W + 4,
+    props: { role: "confirm", ...p },
+  });
 
 /** The theme's colors, by name. */
 export const colors = () => theme();
@@ -62,7 +69,7 @@ export const dark = () => Boolean(settings()?.dark);
 /** How wide `text` is in Itrium Pixel at `size` px. */
 export function measure(text, size = TEXT) {
   let w = 0;
-  for (const c of String(text ?? "")) w += c === " " ? SPACE : ADVANCES[c] ?? ADVANCES["?"];
+  for (const c of String(text ?? "")) w += c === " " ? SPACE : (ADVANCES[c] ?? ADVANCES["?"]);
   return (w * size) / LINE_HEIGHT;
 }
 
@@ -81,7 +88,11 @@ export function fit(text, width, size = TEXT) {
 
 /** The root of every role: the font, text size and text color (the theme's, unless given). */
 export function root(el, color) {
-  return el.font_family(FONT).text_size(TEXT).line_height(`${LINE}px`).text_color(color ?? colors().foreground);
+  return el
+    .font_family(FONT)
+    .text_size(TEXT)
+    .line_height(`${LINE}px`)
+    .text_color(color ?? colors().foreground);
 }
 
 /** The time as the person chose: "1:34 PM" or "13:34". */
@@ -100,7 +111,16 @@ export function panel(inner, o = {}) {
     .relative()
     .when(o.fill !== false, (el) => el.size_full())
     .when(Boolean(o.id), (el) => el.id(o.id))
-    .when(shadow > 0, (el) => el.child(div().absolute().top(shadow).left(shadow).size_full().bg(o.shadowColor ?? t.border)))
+    .when(shadow > 0, (el) =>
+      el.child(
+        div()
+          .absolute()
+          .top(shadow)
+          .left(shadow)
+          .size_full()
+          .bg(o.shadowColor ?? t.border),
+      ),
+    )
     .child(
       div()
         .relative()
@@ -109,7 +129,15 @@ export function panel(inner, o = {}) {
         .bg(o.bg ?? t.surface)
         .border(2)
         .border_color(o.edge ?? t.border)
-        .child(div().absolute().top(0).left(0).w_full().h(1).bg(o.highlight ?? t.raised))
+        .child(
+          div()
+            .absolute()
+            .top(0)
+            .left(0)
+            .w_full()
+            .h(1)
+            .bg(o.highlight ?? t.raised),
+        )
         .child(inner),
     );
 }
@@ -171,13 +199,23 @@ export const hasDot = (status) => Boolean(GLYPH[status]);
 export function statusDot(status, o = {}) {
   const glyph = GLYPH[status];
   if (!glyph) return div();
-  const el = div().flex_none().w(DOT_W).flex().justify_center().text_color(o.onAccent ? colors().accent_foreground : statusColor(status)).child(glyph ?? "");
-  return status === "blocked" && o.pulse !== false ? el.loop("opacity", { from: 0.35, to: 1, period: 900 }) : el;
+  const el = div()
+    .flex_none()
+    .w(DOT_W)
+    .flex()
+    .justify_center()
+    .text_color(o.onAccent ? colors().accent_foreground : statusColor(status))
+    .child(glyph ?? "");
+  return status === "blocked" && o.pulse !== false
+    ? el.loop("opacity", { from: 0.35, to: 1, period: 900 })
+    : el;
 }
 
 /** One of Tompel's frames: `pose`, facing left (his default) or right. */
 export function tompelImage(pose, size, facingRight = false) {
-  return image(`${ASSETS}/img/tompel/${pose}${facingRight ? "-r" : ""}.png`).w(size).h(size);
+  return image(`${ASSETS}/img/tompel/${pose}${facingRight ? "-r" : ""}.png`)
+    .w(size)
+    .h(size);
 }
 
 /** Tompel's height in px for the size option: three-quarter, whole or one and a quarter of his art. */
@@ -193,7 +231,7 @@ const BORROWED = { meow: "blocked", chirp: "done" };
 /** Plays one of Deskmate's sounds if the person wants them. */
 export function sound(name) {
   if (!options().sounds) return;
-  playSound(SOUNDS.has(name) ? `${ASSETS}/sounds/${name}.mp3` : BORROWED[name] ?? "done");
+  playSound(SOUNDS.has(name) ? `${ASSETS}/sounds/${name}.mp3` : (BORROWED[name] ?? "done"));
 }
 
 /** Tompel's notes: what he noticed, newest first, kept across restarts (at most 50). */
@@ -208,9 +246,14 @@ export const quiet = () => shared("deskmate.quiet") === true;
 export const setQuiet = (on) => setShared("deskmate.quiet", on);
 
 /** The games, as menu items. */
-export const gameItems = () => Object.entries(GAMES).map(([game, g]) => ({ label: g.title, act: { overlay: gameWindow(game) } }));
+export const gameItems = () =>
+  Object.entries(GAMES).map(([game, g]) => ({
+    label: g.title,
+    act: { overlay: gameWindow(game) },
+  }));
 
 /** The focus timer: { ends, minutes } while running, { done: at } once it rings, else null. */
 export const timer = () => shared("deskmate.timer") ?? null;
-export const startTimer = (minutes) => setShared("deskmate.timer", { ends: Date.now() + minutes * 60_000, minutes });
+export const startTimer = (minutes) =>
+  setShared("deskmate.timer", { ends: Date.now() + minutes * 60_000, minutes });
 export const stopTimer = () => setShared("deskmate.timer", null);

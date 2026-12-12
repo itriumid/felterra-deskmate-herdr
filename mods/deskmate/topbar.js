@@ -6,8 +6,33 @@
 // Dragging the bar moves the window.
 
 import { div } from "gpui-kit";
-import { agents, spaces, run, exec, openOverlay, settings, setShared, appHome, readTextFile, writeTextFile, window as appWindow, checking } from "herdr";
-import { colors, root, statusDot, quiet, setQuiet, clock, day, gameItems, timer, stopTimer, options } from "./kit.js";
+import {
+  agents,
+  spaces,
+  run,
+  exec,
+  openOverlay,
+  settings,
+  setShared,
+  appHome,
+  readTextFile,
+  writeTextFile,
+  window as appWindow,
+  checking,
+} from "herdr";
+import {
+  colors,
+  root,
+  statusDot,
+  quiet,
+  setQuiet,
+  clock,
+  day,
+  gameItems,
+  timer,
+  stopTimer,
+  options,
+} from "./kit.js";
 import { parseBattery, parseMemory, parseCpu, parseStorage, size } from "./system.js";
 
 const LIGHTS = 78; // macOS window buttons
@@ -23,7 +48,8 @@ const METERS = {
     label: "CPU",
     fast: true,
     // Two samples a second apart: the first counts from boot.
-    read: async () => parseCpu((await exec("top", ["-l", "2", "-n", "0", "-s", "1"], { timeout: 10_000 })).stdout),
+    read: async () =>
+      parseCpu((await exec("top", ["-l", "2", "-n", "0", "-s", "1"], { timeout: 10_000 })).stdout),
     tip: (r) => `The processors are ${r.percent}% busy`,
   },
   memory: {
@@ -53,7 +79,11 @@ const METERS = {
     fast: false,
     read: async () => parseBattery((await exec("pmset", ["-g", "batt"])).stdout),
     tip: (r) =>
-      r.charging ? `Charging${r.left ? `, full in ${r.left}` : ""}` : r.plugged ? "Plugged in" : `On battery${r.left ? `, ${r.left} left` : ""}`,
+      r.charging
+        ? `Charging${r.left ? `, full in ${r.left}` : ""}`
+        : r.plugged
+          ? "Plugged in"
+          : `On battery${r.left ? `, ${r.left} left` : ""}`,
   },
 };
 const SLOW = 60_000;
@@ -141,7 +171,12 @@ export default class TopBar {
       .h(10)
       .border(2)
       .border_color(t.muted)
-      .child(div().h_full().w(Math.round((26 * r.percent) / 100)).bg(warn ? t.blocked : t.accent));
+      .child(
+        div()
+          .h_full()
+          .w(Math.round((26 * r.percent) / 100))
+          .bg(warn ? t.blocked : t.accent),
+      );
     return div()
       .id(`meter-${k}`)
       .h_full()
@@ -153,7 +188,11 @@ export default class TopBar {
       .tooltip(m.tip(r))
       .child(div().text_color(t.muted).child(label))
       .when(bars, (el) => el.child(bar))
-      .child(div().text_color(warn ? t.blocked : t.foreground).child(`${r.percent}%`));
+      .child(
+        div()
+          .text_color(warn ? t.blocked : t.foreground)
+          .child(`${r.percent}%`),
+      );
   }
 
   item(id, el, onClick, tip) {
@@ -186,12 +225,25 @@ export default class TopBar {
       : [15, 25, 50].map((m) => ({ label: `Focus for ${m} minutes`, act: { timer: m } }));
     return this.item(
       "focus",
-      [f?.ends ? div().w(6).h(6).bg(t.accent) : div(), div().text_color(f ? t.foreground : t.muted).child(label)],
+      [
+        f?.ends ? div().w(6).h(6).bg(t.accent) : div(),
+        div()
+          .text_color(f ? t.foreground : t.muted)
+          .child(label),
+      ],
       () => {
         if (f?.done) return stopTimer();
-        openOverlay({ mod: "deskmate", kind: "popup", at: "pointer", frame: "none", props: { role: "menu", items } });
+        openOverlay({
+          mod: "deskmate",
+          kind: "popup",
+          at: "pointer",
+          frame: "none",
+          props: { role: "menu", items },
+        });
       },
-      f?.ends ? "Tompel tells you when it's time for a break" : "A focus timer: Tompel tells you when to take a break",
+      f?.ends
+        ? "Tompel tells you when it's time for a break"
+        : "A focus timer: Tompel tells you when to take a break",
     );
   }
 
@@ -214,7 +266,14 @@ export default class TopBar {
       ["done", count("done"), "done"],
     ]
       .filter(([, n]) => n > 0)
-      .map(([s, n, word]) => this.item(`board-${s}`, [statusDot(s), div().child(`${n} ${word}`)], () => next(s), `Go to the next one that's ${s === "blocked" ? "waiting" : s}`));
+      .map(([s, n, word]) =>
+        this.item(
+          `board-${s}`,
+          [statusDot(s), div().child(`${n} ${word}`)],
+          () => next(s),
+          `Go to the next one that's ${s === "blocked" ? "waiting" : s}`,
+        ),
+      );
     const dark = Boolean(settings()?.dark);
     const fullscreen = Boolean(appWindow()?.fullscreen);
     const o = options();
@@ -233,7 +292,11 @@ export default class TopBar {
         .border_b(2)
         .border_color(t.border),
     )
-      .child(div().flex_none().w(fullscreen ? 4 : LIGHTS))
+      .child(
+        div()
+          .flex_none()
+          .w(fullscreen ? 4 : LIGHTS),
+      )
       .child(
         this.item("menu", [div().text_color(t.accent).child("•"), div().child("Deskmate")], () =>
           openOverlay({
@@ -249,8 +312,23 @@ export default class TopBar {
                 { sep: true },
                 ...gameItems(),
                 { sep: true },
-                { label: "Tompel's notes", act: { overlay: { mod: "deskmate", props: { role: "notes" }, kind: "window", key: "deskmate-notes", width: 460, height: 380 } } },
-                { label: quiet() ? "Wake Tompel up" : "Do not disturb", act: { shared: ["deskmate.quiet", !quiet()] } },
+                {
+                  label: "Tompel's notes",
+                  act: {
+                    overlay: {
+                      mod: "deskmate",
+                      props: { role: "notes" },
+                      kind: "window",
+                      key: "deskmate-notes",
+                      width: 460,
+                      height: 380,
+                    },
+                  },
+                },
+                {
+                  label: quiet() ? "Wake Tompel up" : "Do not disturb",
+                  act: { shared: ["deskmate.quiet", !quiet()] },
+                },
                 { sep: true },
                 { label: "Settings…", act: { run: ["app.settings", { section: "look" }] } },
                 { label: "Other layouts", act: { run: ["layout.switch", {}] } },
@@ -270,17 +348,28 @@ export default class TopBar {
       )
       .when(o.show_agents, (el) => el.children(board))
       .when(o.show_focus, (el) => el.child(this.focusItem()))
-      .when(quiet(), (el) => el.child(this.item("quiet", div().text_color(t.muted).child("Do not disturb"), () => setQuiet(false), "Tompel is curled up. Click to wake him.")))
+      .when(quiet(), (el) =>
+        el.child(
+          this.item(
+            "quiet",
+            div().text_color(t.muted).child("Do not disturb"),
+            () => setQuiet(false),
+            "Tompel is curled up. Click to wake him.",
+          ),
+        ),
+      )
       .children(meters)
       .when(o.show_appearance, (el) =>
         el.child(
-          this.item("appearance", div().child(dark ? "Dark" : "Light"), () => toggleAppearance(), "Switch light and dark (right-click: follow the system again)").on_mouse_down(
-            "right",
-            (_e, cx) => {
-              cx.stop_propagation();
-              followSystem();
-            },
-          ),
+          this.item(
+            "appearance",
+            div().child(dark ? "Dark" : "Light"),
+            () => toggleAppearance(),
+            "Switch light and dark (right-click: follow the system again)",
+          ).on_mouse_down("right", (_e, cx) => {
+            cx.stop_propagation();
+            followSystem();
+          }),
         ),
       )
       .when(o.show_date, (el) => el.child(div().flex_none().px(8).text_color(t.muted).child(date)))

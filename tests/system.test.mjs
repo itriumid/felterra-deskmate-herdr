@@ -1,7 +1,15 @@
 // The top bar's clock, date and meters (mods/deskmate/system.js), from recorded tool output.
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { formatClock, formatDate, size, parseBattery, parseMemory, parseCpu, parseStorage } from "../mods/deskmate/system.js";
+import {
+  formatClock,
+  formatDate,
+  size,
+  parseBattery,
+  parseMemory,
+  parseCpu,
+  parseStorage,
+} from "../mods/deskmate/system.js";
 
 const AFTERNOON = new Date(2026, 11, 12, 13, 4);
 const MORNING = new Date(2026, 0, 5, 0, 30);
@@ -25,13 +33,32 @@ test("sizes keep one decimal only under 10 GB", () => {
 });
 
 test("the battery reads its level, charge and estimate", () => {
-  const on = "Now drawing from 'Battery Power'\n -InternalBattery-0 (id=1)\t68%; discharging; 5:39 remaining present: true\n";
-  assert.deepEqual(parseBattery(on), { percent: 68, charging: false, plugged: false, left: "5:39" });
-  const charging = "Now drawing from 'AC Power'\n -InternalBattery-0 (id=1)\t87%; charging; 1:02 remaining present: true\n";
-  assert.deepEqual(parseBattery(charging), { percent: 87, charging: true, plugged: true, left: "1:02" });
-  const full = "Now drawing from 'AC Power'\n -InternalBattery-0 (id=1)\t100%; charged; 0:00 remaining present: true\n";
-  assert.deepEqual(parseBattery(full), { percent: 100, charging: false, plugged: true, left: null });
-  const guessing = "Now drawing from 'Battery Power'\n -InternalBattery-0 (id=1)\t54%; discharging; (no estimate) present: true\n";
+  const on =
+    "Now drawing from 'Battery Power'\n -InternalBattery-0 (id=1)\t68%; discharging; 5:39 remaining present: true\n";
+  assert.deepEqual(parseBattery(on), {
+    percent: 68,
+    charging: false,
+    plugged: false,
+    left: "5:39",
+  });
+  const charging =
+    "Now drawing from 'AC Power'\n -InternalBattery-0 (id=1)\t87%; charging; 1:02 remaining present: true\n";
+  assert.deepEqual(parseBattery(charging), {
+    percent: 87,
+    charging: true,
+    plugged: true,
+    left: "1:02",
+  });
+  const full =
+    "Now drawing from 'AC Power'\n -InternalBattery-0 (id=1)\t100%; charged; 0:00 remaining present: true\n";
+  assert.deepEqual(parseBattery(full), {
+    percent: 100,
+    charging: false,
+    plugged: true,
+    left: null,
+  });
+  const guessing =
+    "Now drawing from 'Battery Power'\n -InternalBattery-0 (id=1)\t54%; discharging; (no estimate) present: true\n";
   assert.equal(parseBattery(guessing).left, null);
 });
 
@@ -56,13 +83,15 @@ test("memory used counts app memory, wired memory and the compressor", () => {
 });
 
 test("the processors' load comes from the last sample", () => {
-  const top = "CPU usage: 3.40% user, 9.52% sys, 87.7% idle \nCPU usage: 4.48% user, 3.20% sys, 92.31% idle \n";
+  const top =
+    "CPU usage: 3.40% user, 9.52% sys, 87.7% idle \nCPU usage: 4.48% user, 3.20% sys, 92.31% idle \n";
   assert.deepEqual(parseCpu(top), { percent: 8 });
   assert.equal(parseCpu(""), null);
 });
 
 test("storage counts what's free for every volume on the disk", () => {
-  const df = "Filesystem 1024-blocks Used Available Capacity iused ifree %iused Mounted on\n/dev/disk3s5 482746452 274339168 182826912 61% 3233962 1828269120 0% /System/Volumes/Data\n";
+  const df =
+    "Filesystem 1024-blocks Used Available Capacity iused ifree %iused Mounted on\n/dev/disk3s5 482746452 274339168 182826912 61% 3233962 1828269120 0% /System/Volumes/Data\n";
   const s = parseStorage(df);
   assert.equal(s.total, 482746452 * 1024);
   assert.equal(s.used, (482746452 - 182826912) * 1024);

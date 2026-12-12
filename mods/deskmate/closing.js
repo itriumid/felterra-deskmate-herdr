@@ -6,7 +6,10 @@ import { options, confirmDialog } from "./kit.js";
 import { closing } from "./tompel.js";
 
 /** The programs still running in these tabs, by name. Shells don't count. */
-const runningIn = (tabIds) => panes().filter((p) => tabIds.has(p.tab) && p.terminal && p.program && !p.program.shell).map((p) => p.program.name);
+const runningIn = (tabIds) =>
+  panes()
+    .filter((p) => tabIds.has(p.tab) && p.terminal && p.program && !p.program.shell)
+    .map((p) => p.program.name);
 
 function ask(decision, command, args) {
   if (!decision.ask) {
@@ -27,8 +30,12 @@ export function close(kind, id) {
     // Herdr asks before closing a space too; Tompel has asked already, or was told not to.
     ask(closing({ kind, name: s.name, running, confirm }), "space.close", { id, confirmed: true });
   } else {
-    const t = spaces().flatMap((x) => x.tabs ?? []).find((x) => x.id === id);
+    const t = spaces()
+      .flatMap((x) => x.tabs ?? [])
+      .find((x) => x.id === id);
     if (!t) return;
-    ask(closing({ kind, name: t.name, running: runningIn(new Set([id])), confirm }), "tab.close", { id });
+    ask(closing({ kind, name: t.name, running: runningIn(new Set([id])), confirm }), "tab.close", {
+      id,
+    });
   }
 }

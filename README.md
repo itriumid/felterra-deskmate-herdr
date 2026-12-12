@@ -91,7 +91,7 @@ Then pick Deskmate in Settings › Look.
 
 ## Privacy
 
-The same promise as Deskmate: Tompel knows *that* something happened, never *what* you typed. Herdr
+The same promise as Deskmate: Tompel knows _that_ something happened, never _what_ you typed. Herdr
 doesn't hand keystrokes to mods, and this one doesn't ask. It reads agent states, space and tab
 names, and the settings above, and sends nothing anywhere.
 
