@@ -10,6 +10,8 @@ import { gameFrame } from "./frame.js";
 const LENGTH = 30_000;
 const LIFE = 2200;
 
+const stateOf = (a) => `${a.address}:${a.status}:${a.since ?? a.seq}`;
+
 export default class Fireflies {
   init() {
     this.state = "ready"; // ready | playing | over
@@ -25,7 +27,9 @@ export default class Fireflies {
     this.caught = 0;
     this.ends = Date.now() + LENGTH;
     this.why = null;
-    this.calm = new Set(agents().filter((a) => a.status === "blocked" || a.status === "done").map((a) => a.address));
+    // The states already waiting when the round starts, by agent and when they began: the same
+    // agent finishing again later still ends the round.
+    this.calm = new Set(agents().filter((a) => a.status === "blocked" || a.status === "done").map(stateOf));
     if (checking()) return;
     this.task = cx.timer.every(450, (cx) => this.tick(cx));
   }
@@ -40,7 +44,7 @@ export default class Fireflies {
   tick(cx) {
     if (this.state !== "playing") return;
     const now = Date.now();
-    const news = agents().find((a) => (a.status === "blocked" || a.status === "done") && !this.calm.has(a.address));
+    const news = agents().find((a) => (a.status === "blocked" || a.status === "done") && !this.calm.has(stateOf(a)));
     if (news) this.stop(`${news.program?.name ?? "Your agent"} ${news.status === "blocked" ? "needs you" : "finished"}. The fireflies flew home.`);
     else if (now >= this.ends) this.stop("Time's up.");
     else {
@@ -83,7 +87,9 @@ export default class Fireflies {
             .cursor_pointer()
             .loop("top", { from: f.y, to: f.y - f.drift, period: 1400 })
             .on_mouse_down("left", (_e, cx) => {
+              if (f.caught) return;
               f.caught = true;
+              this.flies = this.flies.filter((x) => x !== f);
               this.caught++;
               cx.notify();
             })

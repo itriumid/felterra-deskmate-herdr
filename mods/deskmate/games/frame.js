@@ -3,7 +3,7 @@
 
 import { div } from "gpui-kit";
 import { props, closeOverlay } from "herdr";
-import { colors, root, panel } from "../kit.js";
+import { colors, root, panel , onBlocked } from "../kit.js";
 
 import { GAMES } from "./list.js";
 
@@ -32,7 +32,7 @@ export function gameFrame(name, status, content) {
         .items_center()
         .justify_center()
         .cursor_pointer()
-        .hover((s) => s.bg(t.blocked))
+        .hover((s) => s.bg(t.blocked).text_color(onBlocked()))
         .on_mouse_down("left", (_e, cx) => cx.stop_propagation())
         .on_click(() => closeOverlay(p.overlay))
         .child("×"),

@@ -217,7 +217,11 @@ export default class Machine {
         .tooltip(b.name)
         .child(b.kind === "tiger" ? "o_O" : ""),
     );
-    const name = NAME.split("").map((c, i) => div().w(14).text_color(i < this.letters ? t.accent : t.dim).child(c));
+    // Lit letters fill with the accent (its own text color on it); the rest stay muted text.
+    const name = NAME.split("").map((c, i) => {
+      const lit = i < this.letters;
+      return div().w(14).flex().justify_center().bg(lit ? t.accent : "#00000000").text_color(lit ? t.accent_foreground : t.muted).child(c);
+    });
     const table = div()
       .id("machine")
       .relative()

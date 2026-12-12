@@ -70,7 +70,7 @@ export default class TopBar {
     const label = f?.ends ? `Focus ${left}m` : f?.done ? "Break time" : "Focus";
     const items = f?.ends
       ? [{ label: "Stop the timer", act: { shared: ["deskmate.timer", null] } }]
-      : [15, 25, 50].map((m) => ({ label: `Focus for ${m} minutes`, act: { shared: ["deskmate.timer", { ends: Date.now() + m * 60_000, minutes: m }] } }));
+      : [15, 25, 50].map((m) => ({ label: `Focus for ${m} minutes`, act: { timer: m } }));
     return this.item(
       "focus",
       [f?.ends ? div().w(6).h(6).bg(t.accent) : div(), div().text_color(f ? t.foreground : t.muted).child(label)],
@@ -89,7 +89,10 @@ export default class TopBar {
     const shown = spaces().find((s) => s.active);
     const tab = shown?.tabs.find((x) => x.active);
     const next = (status) => {
-      const a = list.find((x) => x.status === status && !x.focused) ?? list.find((x) => x.status === status);
+      // The one after the focused agent, wrapping around, so each click moves on.
+      const matching = list.filter((x) => x.status === status);
+      const at = matching.findIndex((x) => x.focused);
+      const a = matching[(at + 1) % matching.length];
       if (a) run("agent.focus", { terminal: a.address });
     };
     const board = [

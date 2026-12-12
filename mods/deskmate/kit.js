@@ -127,9 +127,28 @@ export function statusColor(status) {
   return { working: t.working, blocked: t.blocked, done: t.done, idle: t.idle }[status] ?? t.dim;
 }
 
-/** A 6 x 6 status square, pixel style. */
+/**
+ * Pink as a line (an underline, an outline) on the light theme is deep rose: pastel pink on a
+ * light surface is too faint to see. The dark theme keeps its pink.
+ */
+export const accentLine = () => (dark() ? colors().accent : colors().ansi1);
+/** Text on the blocked color, as on a close button's hover: white on the light theme's deep rose. */
+export const onBlocked = () => (dark() ? colors().accent_foreground : colors().solid_foreground);
+
+/** Each status has its own glyph, so it doesn't rest on color alone. */
+const GLYPH = { working: "•", blocked: "!", done: "✓", idle: "–" };
+
+/**
+ * A status glyph, pixel style, in its status color. `o.onAccent`: it sits on the pink accent,
+ * where the status colors are too faint, so it takes the accent's text color and the glyph
+ * carries the meaning. A space with no agents gets none (the caller leaves it out).
+ */
+export const DOT_W = 10;
+export const hasDot = (status) => Boolean(GLYPH[status]);
 export function statusDot(status, o = {}) {
-  const el = div().flex_none().w(6).h(6).bg(statusColor(status));
+  const glyph = GLYPH[status];
+  if (!glyph) return div();
+  const el = div().flex_none().w(DOT_W).flex().justify_center().text_color(o.onAccent ? colors().accent_foreground : statusColor(status)).child(glyph ?? "");
   return status === "blocked" && o.pulse !== false ? el.loop("opacity", { from: 0.35, to: 1, period: 900 }) : el;
 }
 

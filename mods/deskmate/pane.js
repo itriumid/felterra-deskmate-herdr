@@ -5,7 +5,7 @@
 
 import { div, image, svg } from "gpui-kit";
 import { panes, props, run, openOverlay, home, setShared } from "herdr";
-import { colors, root, fit, measure, statusDot, options, tompelImage } from "./kit.js";
+import { colors, root, fit, measure, statusDot, options, tompelImage , onBlocked } from "./kit.js";
 
 export function where(cwd) {
   if (!cwd) return "";
@@ -95,9 +95,9 @@ export default class PaneBar {
       .when(Boolean(icon), (el) =>
         el.child(p.program.tint ? svg(icon).w(12).h(12).flex_none().text_color(fg) : image(icon).w(12).h(12).flex_none()),
       )
-      .when(Boolean(p?.status), (el) => el.child(statusDot(p.status)))
+      .when(Boolean(p?.status), (el) => el.child(statusDot(p.status, { onAccent: on })))
       .child(div().flex_1().min_w(0).child(fit(title(p), Math.max(40, room))))
-      .when(Boolean(p?.branch), (el) => el.child(div().flex_none().text_color(on ? t.accent_foreground : t.dim).child(p.branch)))
+      .when(Boolean(p?.branch), (el) => el.child(div().flex_none().text_color(on ? t.accent_foreground : t.muted).child(p.branch)))
       .when(on, (el) => el.child(div().flex_none().w(22).h(22).overflow_hidden().child(tompelImage("rest", 38).ml(-8).mt(-2)).tooltip("Tompel is watching this one")))
       .child(
         div()
@@ -115,7 +115,7 @@ export default class PaneBar {
                 .justify_center()
                 .cursor_pointer()
                 .tooltip(tip)
-                .hover((s) => s.bg(k === "close" ? t.blocked : on ? t.selected : t.hover).text_color(k === "close" ? t.accent_foreground : t.foreground))
+                .hover((s) => s.bg(k === "close" ? t.blocked : on ? t.selected : t.hover).text_color(k === "close" ? onBlocked() : t.foreground))
                 .on_mouse_down("left", (_e, cx) => cx.stop_propagation())
                 .on_click((_e, cx) => {
                   cx.stop_propagation();

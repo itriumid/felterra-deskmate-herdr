@@ -84,3 +84,14 @@ test("his lines name the agent and where it is", () => {
   assert.equal(line(agent({ status: "blocked", tab_name: "fix login" }), 2).startsWith("Claude Code in website › fix login has waited ten minutes"), true);
   assert.equal(line(agent({ status: "done" })), "Claude Code in website finished.");
 });
+
+test("a state with no since still escalates and gets its own key each time", async () => {
+  const { withSince } = await import("../mods/deskmate/tompel.js");
+  const seen = new Map();
+  const blocked = agent({ status: "blocked", since: null });
+  const first = withSince([blocked], seen, NOW - SWAT_AFTER)[0];
+  assert.equal(run([withSince([blocked], seen, NOW)[0]]).pose, "swat");
+  withSince([agent({ status: "working", since: null })], seen, NOW);
+  const again = withSince([blocked], seen, NOW)[0];
+  assert.notEqual(key(first), key(again));
+});

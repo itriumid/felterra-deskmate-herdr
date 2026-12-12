@@ -4,13 +4,14 @@
 // same ledge, so it never covers your work.
 //
 // Tiles are laid out here to the pixel (kit.measure), not by flexbox, so the dock knows where
-// every tile's middle is and Tompel can walk to it. On a narrow (portrait) screen they wrap to
-// a second row and the names shorten.
+// every tile's middle is and Tompel can walk to it. They keep to one row, the one Tompel sits
+// on: what doesn't fit goes behind a "more" tile, and on a narrow (portrait) screen the names
+// shorten first. The shown space and tab always keep their tiles.
 
 import { div } from "gpui-kit";
 import { agents, spaces, run, shared, setShared, setBadge, openOverlay, checking } from "herdr";
-import { timer, startTimer, stopTimer, gameItems, colors, options, measure, fit, root, button, statusDot, tompelImage, tompelSize, sound, note, quiet, setQuiet, panel } from "./kit.js";
-import { decide, changes, line, key, ANTICS } from "./tompel.js";
+import { timer, startTimer, stopTimer, gameItems, colors, options, measure, fit, root, button, statusDot, hasDot, DOT_W, accentLine, tompelImage, tompelSize, sound, note, quiet, setQuiet, panel } from "./kit.js";
+import { decide, changes, line, key, withSince, ANTICS } from "./tompel.js";
 
 const TILE_H = 30;
 
@@ -28,7 +29,8 @@ export default class Dock {
     this.facingRight = false;
     this.walkUntil = 0;
     this.antic = null;
-    this.before = agents();
+    this.seen = new Map();
+    this.before = withSince(agents(), this.seen, Date.now());
     this.meowed = new Set();
     this.flash = null; // a pose he strikes briefly after doing something for you
     if (checking()) return;
@@ -58,7 +60,7 @@ export default class Dock {
   }
 
   dismiss(agent) {
-    const live = new Set(agents().map(key));
+    const live = new Set(withSince(agents(), this.seen, Date.now()).map(key));
     setShared("deskmate.dismissed", [...this.dismissed().filter((k) => live.has(k)), key(agent)]);
   }
 
@@ -71,37 +73,53 @@ export default class Dock {
     for (const s of list) {
       const name = fit(s.name, maxName);
       const branch = !narrow && s.branch && s.branch !== s.name ? fit(s.branch, 165) : "";
-      const w = 8 + 6 + 6 + measure(name) + (branch ? 8 + measure(branch) : 0) + 8;
+      const w = 8 + (hasDot(s.status) ? DOT_W + 6 : 0) + measure(name) + (branch ? 8 + measure(branch) : 0) + 8;
       tiles.push({ kind: "space", id: s.id, space: s, name, branch, w: Math.ceil(w) });
     }
     const shown = list.find((s) => s.active);
     for (const t of shown?.tabs ?? []) {
       const name = fit(t.name, narrow ? 120 : 210);
-      tiles.push({ kind: "tab", id: t.id, tab: t, name, w: Math.ceil(8 + (t.status ? 12 : 0) + measure(name) + 8) });
+      tiles.push({ kind: "tab", id: t.id, tab: t, name, w: Math.ceil(8 + (hasDot(t.status) ? DOT_W + 6 : 0) + measure(name) + 8) });
     }
-    tiles.push({ kind: "new", id: "new-tab", name: "+", w: 30 });
-    // Wrap into rows.
-    const rows = [[]];
-    let x = PAD;
     const room = width - PAD * 2 - 150; // leave room for the games and notes buttons
-    for (const t of tiles) {
-      if (x + t.w > PAD + room && rows[rows.length - 1].length) {
-        rows.push([]);
-        x = PAD;
+    const newTab = { kind: "new", id: "new-tab", name: "+", w: 30 };
+    const span = (list) => list.reduce((sum, t) => sum + t.w + GAP, 0);
+    let row = tiles;
+    let hidden = [];
+    if (span(tiles) + newTab.w > room) {
+      // Too many for one row: the shown space and tab first, then the rest in order while
+      // they fit beside the "more" tile.
+      const more = { kind: "more", id: "more", w: Math.ceil(measure(`${tiles.length} more`) + 16) };
+      const active = (t) => (t.kind === "space" ? t.space.active : t.tab.active);
+      const keep = new Set(tiles.filter(active));
+      let used = span([...keep]) + more.w + GAP + newTab.w;
+      for (const t of tiles) {
+        if (keep.has(t) || used + t.w + GAP > room) continue;
+        keep.add(t);
+        used += t.w + GAP;
       }
+      row = tiles.filter((t) => keep.has(t));
+      hidden = tiles.filter((t) => !keep.has(t));
+      more.name = `${hidden.length} more`;
+      more.w = Math.ceil(measure(more.name) + 16);
+      more.hidden = hidden;
+      row.push(more);
+    }
+    row.push(newTab);
+    let x = PAD;
+    for (const t of row) {
       t.x = x;
-      t.row = rows.length - 1;
-      rows[rows.length - 1].push(t);
+      t.row = 0;
       x += t.w + GAP;
     }
-    return { tiles, rows: rows.length };
+    return { tiles: row, rows: 1 };
   }
 
   render(cx) {
     const t = colors();
     const o = options();
     const now = Date.now();
-    const list = agents();
+    const list = withSince(agents(), this.seen, now);
     const width = this.size.width || 1000;
     const height = this.size.height || 128;
     const { tiles, rows } = this.layout(width);
@@ -147,7 +165,7 @@ export default class Dock {
     const f = timer();
     if (f?.done && f.done !== this.rang) {
       this.rang = f.done;
-      sound("chirp");
+      if (!quiet()) sound("chirp");
       note(`${f.minutes} minutes of focus done.`, "done");
     }
 
@@ -206,6 +224,23 @@ export default class Dock {
         .tooltip("New tab")
         .on_click(() => run("tab.new", {}));
     }
+    if (x.kind === "more") {
+      const items = x.hidden.map((h) =>
+        h.kind === "space"
+          ? { label: h.space.name, act: { run: ["space.select", { id: h.space.id }] } }
+          : { label: h.tab.name, act: { run: ["tab.select", { id: h.tab.id }] } },
+      );
+      return panel(div().size_full().flex().items_center().justify_center().child(x.name), { shadow: 2, bg: t.raised })
+        .id("tile-more")
+        .absolute()
+        .left(x.x)
+        .top(top)
+        .w(x.w)
+        .h(TILE_H)
+        .cursor_pointer()
+        .tooltip("The spaces and tabs that don't fit")
+        .on_click(() => tileMenu(items));
+    }
     if (x.kind === "tab") {
       const on = x.tab.active;
       return base
@@ -213,7 +248,7 @@ export default class Dock {
         .gap(6)
         .bg(on ? t.selected : "#00000000")
         .border_b(2)
-        .border_color(on ? t.accent : "#00000000")
+        .border_color(on ? accentLine() : "#00000000")
         .text_color(on ? t.foreground : t.muted)
         .hover((s) => s.bg(t.hover))
         .tooltip("Double-click or right-click to rename")
@@ -224,7 +259,7 @@ export default class Dock {
             { label: "Rename tab…", act: { run: ["tab.rename", { id: x.tab.id }] } },
           ]);
         })
-        .when(Boolean(x.tab.status), (el) => el.child(statusDot(x.tab.status)))
+        .when(hasDot(x.tab.status), (el) => el.child(statusDot(x.tab.status)))
         .child(x.name);
     }
     const s = x.space;
@@ -236,7 +271,7 @@ export default class Dock {
       .items_center()
       .px(8)
       .gap(6)
-      .child(statusDot(s.status ?? "none"))
+      .when(hasDot(s.status), (el) => el.child(statusDot(s.status, { onAccent: s.active })))
       .child(div().text_color(s.active ? t.accent_foreground : t.foreground).child(x.name))
       .when(Boolean(x.branch), (el) => el.child(div().text_color(s.active ? t.accent_foreground : t.muted).child(x.branch)));
     return panel(inner, { shadow: 2, bg: s.active ? t.accent : t.surface, edge: s.active ? t.accent : t.border })
@@ -351,7 +386,7 @@ export default class Dock {
         [a.status === "blocked" ? "Take me there" : "Show me", () => { run("agent.focus", { terminal: a.address }); }, true],
         [a.status === "blocked" ? "Not now" : "Thanks", () => this.dismiss(a), false],
       ];
-    } else if (timer()?.done) {
+    } else if (timer()?.done && options().balloons !== "never") {
       const f = timer();
       text = `${f.minutes} minutes of focus. Tompel says stretch, drink some water, look out a window.`;
       actions = [

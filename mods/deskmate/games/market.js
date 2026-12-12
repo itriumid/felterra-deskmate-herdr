@@ -7,7 +7,7 @@
 // Whiskers and the Elder.
 
 import { div } from "gpui-kit";
-import { colors, button, BIG } from "../kit.js";
+import { colors, button, accentLine, BIG } from "../kit.js";
 import { gameFrame } from "./frame.js";
 
 const SUITS = [
@@ -66,7 +66,7 @@ export default class Market {
       .h(CARD_H)
       .bg(t.popover)
       .border(2)
-      .border_color(o.playable ? t.accent : t.border)
+      .border_color(o.playable ? accentLine() : t.border)
       .flex()
       .flex_col()
       .justify_between()

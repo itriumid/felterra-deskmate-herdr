@@ -8,7 +8,10 @@ home=${HERDR_APP_HOME:-$HOME/.config/herdr-app}
 [ -d "$home" ] || { echo "No Herdr home at $home. Open Herdr once, or set HERDR_APP_HOME." >&2; exit 1; }
 mkdir -p "$home/layouts" "$home/mods" "$home/themes"
 put() {
-  if [ "${1:-}" = "--copy" ]; then rm -rf "$3"; cp -R "$2" "$3"; else ln -sfn "$2" "$3"; fi
+  if [ "${1:-}" = "--copy" ]; then rm -rf "$3"; cp -R "$2" "$3"; return; fi
+  # A copy left by --copy: replace it, or ln would put the link inside the folder.
+  if [ -e "$3" ] && [ ! -L "$3" ]; then rm -rf "$3"; fi
+  ln -sfn "$2" "$3"
 }
 mode=${1:-}
 put "$mode" "$here/layouts/deskmate.json" "$home/layouts/deskmate.json"

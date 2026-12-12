@@ -48,9 +48,9 @@ export default class Peat {
 
   dig(i) {
     if (this.over) return;
-    if (!this.started) this.plant(i);
     const c = this.cells[i];
     if (c.dam || c.open) return;
+    if (!this.started) this.plant(i);
     if (c.peat) {
       this.over = "lost";
       this.cells.forEach((x) => x.peat && (x.open = true));

@@ -32,6 +32,16 @@ for (const name of ["deskmate", "deskmate-light"]) {
       for (const bg of ["canvas", "chrome", "surface", "raised"]) assert.ok(ratio(c[s], c[bg]) >= 3, `${s} on ${bg}: ${ratio(c[s], c[bg]).toFixed(2)}`);
     }
   });
+  test(`${name}: the pairs the mod draws`, () => {
+    // Pink as a line: the dark theme's own pink, the light theme's deep rose (kit.accentLine).
+    const line = name === "deskmate" ? c.accent : theme.ansi[1];
+    for (const bg of ["canvas", "surface", "popover", "selected"]) assert.ok(ratio(line, c[bg]) >= 3, `line on ${bg}: ${ratio(line, c[bg]).toFixed(2)}`);
+    // Text on a close button's hover (kit.onBlocked).
+    const onBlocked = name === "deskmate" ? c.accent_foreground : c.solid_foreground;
+    assert.ok(ratio(onBlocked, c.blocked) >= 4.5, `text on blocked: ${ratio(onBlocked, c.blocked).toFixed(2)}`);
+    // The menu's keyboard row: the ring on the selected fill.
+    assert.ok(ratio(c.ring, c.selected) >= 3, `ring on selected: ${ratio(c.ring, c.selected).toFixed(2)}`);
+  });
   test(`${name}: every terminal color but the one meant for the background reads on it`, () => {
     // ANSI 0 (dark) / 7 and 15 (light) are background tones by design, as in the Ghostty themes.
     const skip = name === "deskmate" ? [0] : [7, 15];

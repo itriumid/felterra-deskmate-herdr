@@ -31,7 +31,7 @@
           "lone": true,
           "background": "background",
           "border": { "width": 2, "color": "border" },
-          "focus": { "width": 2, "color": "accent" },
+          "focus": { "width": 2, "color": "ring" },
           "veil": 0.25,
           "header": {
             "content": { "mod": "deskmate", "props": { "role": "pane" } },

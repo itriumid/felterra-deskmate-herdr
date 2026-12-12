@@ -24,6 +24,24 @@ export const ANTICS = { wash: 2600, yawn: 1800, "look-left": 1600, "look-right":
 export const key = (a) => `${a.address}:${a.status}:${a.since ?? 0}`;
 
 /**
+ * The agents with `since` always set. An older core can leave it null for a remote agent; then
+ * the time Deskmate first saw that state stands in, so waits still add up and a later episode
+ * of the same state gets a key of its own. `seen` (address → { status, at }) is kept by the
+ * caller between looks.
+ */
+export function withSince(agents, seen, now) {
+  const live = new Set();
+  const out = agents.map((a) => {
+    live.add(a.address);
+    const before = seen.get(a.address);
+    if (!before || before.status !== a.status) seen.set(a.address, { status: a.status, at: now });
+    return a.since == null ? { ...a, since: seen.get(a.address).at } : a;
+  });
+  for (const address of seen.keys()) if (!live.has(address)) seen.delete(address);
+  return out;
+}
+
+/**
  * @param {object} s
  * @param {Array} s.agents     agents() from Herdr
  * @param {Array} s.spaces     spaces() from Herdr
