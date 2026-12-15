@@ -5,7 +5,7 @@ a bar along the top, your terminals in the middle, and a dock along the bottom w
 tabs sit as tiles. Tompel lives on the dock's ledge. He watches your agents instead of your typing:
 he knits while they work, walks to the space that needs you, sits up pleased when an agent finishes,
 naps when nothing runs, and keeps notes of what happened while you looked away. Click him to pet
-him. Five small games pass the wait.
+him. Six small games pass the wait.
 
 ![Felterra: Deskmate for Herdr](preview.png)
 
@@ -115,7 +115,7 @@ he walks. He never does anything to your work on his own.
 - **Right-clicking Tompel** opens his menu: "Focus for 15 minutes", "… 25 …" and "… 50 minutes" (or
   "Stop the focus timer (12 minutes left)" while one runs, or "Back from my break" once it has
   rung), "What did I miss?" (his notes), "Do not disturb" (or "Wake Tompel up") and "Settings…".
-- **The top bar menu** ("• Deskmate"): new space, new tab, the five games, Tompel's notes, do not
+- **The top bar menu** ("• Deskmate"): new space, new tab, the six games, Tompel's notes, do not
   disturb, Settings… (Herdr's Look section) and Other layouts. The board's items go to the next
   agent in that state, wrapping. "Dark" / "Light" switches the appearance by writing `appearance` to
   Herdr's `settings.json`; right-click lets it follow the system again.
@@ -141,9 +141,11 @@ he walks. He never does anything to your work on his own.
 - **Games**, each in its own frameless window: Peat Patrol (find the smoldering peat, dam the
   drains; 316 × 360), Firefly Catch (thirty seconds; the fireflies fly home when an agent finishes
   or needs you; 420 × 330), Rooftop Hop (hop the bamboo poles over the village at dusk; 420 × 380),
-  Market Day (trade cards one up or one down to clear seven stalls; 610 × 500) and The Elder's
-  Machine (a pinball table with the Great Tiger as a bumper; spell T-O-M-P-E-L; 360 × 560). A game
-  ticks only while it's played.
+  Market Day (trade cards one up or one down to clear seven stalls; 610 × 500), Harvest Watch (type
+  the word a pest carries to shoo it off the rice terraces: crows, then monkeys that zigzag, then a
+  boar each right letter pushes back; three pests at the granary end the day, and so does an agent
+  finishing or needing you; 520 × 420) and The Elder's Machine (a pinball table with the Great Tiger
+  as a bumper; spell T-O-M-P-E-L; 360 × 560). A game ticks only while it's played.
 
 ## Built from
 
@@ -255,4 +257,4 @@ he walks. He never does anything to your work on his own.
   Activity Monitor and Finder within a few percent, and switching one off stops its tool.
 - With the network as the kite, turning Wi-Fi off makes it fall and go rose (with animations on, it
   falls over 700 ms), and turning it back on raises it.
-- Closing a pane that runs a program asks first, and each of the five games opens and plays.
+- Closing a pane that runs a program asks first, and each of the six games opens and plays.

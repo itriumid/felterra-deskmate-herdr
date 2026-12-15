@@ -41,6 +41,8 @@ opens in its own small window.
 - **Firefly Catch**: thirty seconds of fireflies. If an agent finishes or needs you mid-game, the
   fireflies fly home and the game tells you why.
 - **Rooftop Hop**: Tompel hops the bamboo poles across the village roofs at dusk.
+- **Harvest Watch**: crows, monkeys and a wild boar cross the rice terraces toward the village
+  granary, each carrying a word. Type the word to shoo the pest off before it takes a sack of rice.
 - **The Elder's Machine**: the Elder's pinball table. The Great Tiger is a bumper; spell T-O-M-P-E-L
   at the shrine for a bonus.
 
