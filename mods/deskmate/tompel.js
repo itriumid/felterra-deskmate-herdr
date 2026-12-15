@@ -49,7 +49,7 @@ export const PETS = {
  */
 export function pick(moves, last, random = Math.random) {
   const names = Object.keys(moves);
-  const fresh = names.length > 1 ? names.filter((n) => n !== last) : names;
+  const fresh = names.length > 1 ? names.filter((name) => name !== last) : names;
   return fresh[Math.min(fresh.length - 1, Math.floor(random() * fresh.length))];
 }
 

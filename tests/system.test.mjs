@@ -130,14 +130,14 @@ test("memory pressure and swap come from sysctl", () => {
 });
 
 test("memory breaks down into apps, wired and compressed", () => {
-  const vm = [
+  const vmStat = [
     "Mach Virtual Memory Statistics: (page size of 16384 bytes)",
     "Pages wired down:                             100.",
     "Pages purgeable:                               10.",
     "Anonymous pages:                              300.",
     "Pages occupied by compressor:                  50.",
   ].join("\n");
-  const memory = parseMemory(vm, 17_179_869_184);
+  const memory = parseMemory(vmStat, 17_179_869_184);
   assert.equal(memory.apps, 290 * 16384);
   assert.equal(memory.wired, 100 * 16384);
   assert.equal(memory.compressed, 50 * 16384);

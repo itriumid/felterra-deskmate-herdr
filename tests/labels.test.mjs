@@ -18,7 +18,7 @@ test("a named tab keeps its name", () => {
 
 test("a numbered tab is called after its focused terminal's folder", () => {
   assert.equal(tabLabel({ id: "t1", name: "3" }, panes, HOME), "website");
-  const unfocused = panes.map((p) => ({ ...p, focused: false }));
+  const unfocused = panes.map((pane) => ({ ...pane, focused: false }));
   assert.equal(tabLabel({ id: "t1", name: "3" }, unfocused, HOME), "felterra-deskmate-herdr");
 });
 

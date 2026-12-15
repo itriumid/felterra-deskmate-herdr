@@ -105,18 +105,18 @@ function knitting(side) {
   return (put) => {
     const { needles, sag } = KNIT[side];
     // The strand, from the ball over the ground to the swatch, sagging when it's slack.
-    for (let i = 0; i <= 20; i++) {
-      const t = i / 20;
-      const x = Math.round(8 + (27 - 8) * t);
-      const y = Math.round(67 + (65 - 67) * t + sag * 4 * t * (1 - t));
+    for (let step = 0; step <= 20; step++) {
+      const along = step / 20;
+      const x = Math.round(8 + (27 - 8) * along);
+      const y = Math.round(67 + (65 - 67) * along + sag * 4 * along * (1 - along));
       put(x, y, YARN[2]);
     }
     // The ball, with a strand wound round it and a highlight.
     for (let y = -4; y <= 4; y++) {
       for (let x = -4; x <= 4; x++) {
-        const d = x * x + y * y;
-        if (d > 18) continue;
-        const edge = d > 12;
+        const distance = x * x + y * y;
+        if (distance > 18) continue;
+        const edge = distance > 12;
         const wound = (x + y + 8) % 3 === 0;
         put(
           7 + x,
@@ -139,10 +139,10 @@ function knitting(side) {
     // The needles, each with a knob on its end, over everything.
     for (const [[x0, y0], [x1, y1]] of needles) {
       const steps = Math.max(Math.abs(x1 - x0), Math.abs(y1 - y0));
-      for (let i = 0; i <= steps; i++) {
+      for (let step = 0; step <= steps; step++) {
         put(
-          Math.round(x0 + ((x1 - x0) * i) / steps),
-          Math.round(y0 + ((y1 - y0) * i) / steps),
+          Math.round(x0 + ((x1 - x0) * step) / steps),
+          Math.round(y0 + ((y1 - y0) * step) / steps),
           NEEDLE,
         );
       }

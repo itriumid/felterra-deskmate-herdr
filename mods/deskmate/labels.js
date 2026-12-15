@@ -13,8 +13,8 @@ const lastPart = (path) => path.replace(/\/+$/, "").split("/").at(-1) || "/";
 export function tabLabel(tab, panes, home) {
   const name = tab?.name ?? "";
   if (!/^\d+$/.test(name)) return name;
-  const own = (panes ?? []).filter((p) => p.tab === tab.id && p.cwd);
-  const cwd = (own.find((p) => p.focused) ?? own[0])?.cwd;
+  const own = (panes ?? []).filter((pane) => pane.tab === tab.id && pane.cwd);
+  const cwd = (own.find((pane) => pane.focused) ?? own[0])?.cwd;
   if (!cwd) return name;
   if (home && cwd.replace(/\/+$/, "") === home.replace(/\/+$/, "")) return "~";
   return lastPart(cwd);

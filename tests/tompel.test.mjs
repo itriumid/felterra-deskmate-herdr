@@ -171,9 +171,9 @@ test("closing a tab or space asks when something still runs, per the setting", (
 test("a pet or an antic never comes twice running", () => {
   for (const moves of [PETS, ANTICS]) {
     for (const last of Object.keys(moves)) {
-      for (const r of [0, 0.3, 0.6, 0.999])
+      for (const value of [0, 0.3, 0.6, 0.999])
         assert.notEqual(
-          pick(moves, last, () => r),
+          pick(moves, last, () => value),
           last,
         );
     }

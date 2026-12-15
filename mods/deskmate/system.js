@@ -82,7 +82,7 @@ export function parseMemory(text, total) {
  * kernel's counters and nothing else, where top walks every process to report the same number.
  */
 export function parseCpu(text) {
-  const rows = (text ?? "").split("\n").filter((l) => /^\s*\d+\s+\d+\s+\d+\s/.test(l));
+  const rows = (text ?? "").split("\n").filter((line) => /^\s*\d+\s+\d+\s+\d+\s/.test(line));
   const idle = Number(rows.at(-1)?.trim().split(/\s+/)[2]);
   return Number.isNaN(idle) ? null : { percent: Math.max(0, Math.min(100, 100 - idle)) };
 }
@@ -94,16 +94,17 @@ export function parseCpu(text) {
  */
 export function parseCores(text) {
   const values = Object.fromEntries(
-    (text ?? "").split("\n").map((l) => l.split(": ").map((x) => x.trim())),
+    (text ?? "").split("\n").map((line) => line.split(": ").map((part) => part.trim())),
   );
   const value = (key) => values[key];
   const levels = [0, 1]
-    .map((n) => ({
-      name: value(`hw.perflevel${n}.name`),
-      count: Number(value(`hw.perflevel${n}.logicalcpu`)),
+    .map((level) => ({
+      name: value(`hw.perflevel${level}.name`),
+      count: Number(value(`hw.perflevel${level}.logicalcpu`)),
     }))
-    .filter((l) => l.name && l.count);
-  if (levels.length > 1) return `${levels.map((l) => `${l.count} ${l.name}`).join(" and ")} cores`;
+    .filter((kind) => kind.name && kind.count);
+  if (levels.length > 1)
+    return `${levels.map((kind) => `${kind.count} ${kind.name}`).join(" and ")} cores`;
   const all = Number(value("hw.ncpu"));
   return all ? `${all} cores` : null;
 }
@@ -131,14 +132,14 @@ export function parseMemoryPressure(text) {
  */
 export function parseGpu(text) {
   const gpus = [...(text ?? "").matchAll(/"PerformanceStatistics" = \{([^}]*)\}/g)]
-    .map(([, stats]) => ({
-      percent: Number(/"Device Utilization %"=(\d+)/.exec(stats)?.[1]),
-      used: Number(/"In use system memory"=(\d+)/.exec(stats)?.[1]) || null,
+    .map(([, statistics]) => ({
+      percent: Number(/"Device Utilization %"=(\d+)/.exec(statistics)?.[1]),
+      used: Number(/"In use system memory"=(\d+)/.exec(statistics)?.[1]) || null,
     }))
-    .filter((g) => !Number.isNaN(g.percent));
+    .filter((gpu) => !Number.isNaN(gpu.percent));
   if (!gpus.length) return null;
-  const g = gpus.reduce((a, b) => (b.percent > a.percent ? b : a));
-  return { percent: Math.max(0, Math.min(100, g.percent)), used: g.used };
+  const busiest = gpus.reduce((most, gpu) => (gpu.percent > most.percent ? gpu : most));
+  return { percent: Math.max(0, Math.min(100, busiest.percent)), used: busiest.used };
 }
 
 /** `route -n get default`: the interface the Mac reaches the network through, or null if none. */
@@ -154,8 +155,8 @@ export function parseRoute(text) {
 export function parseTraffic(text, networkInterface) {
   const row = (text ?? "")
     .split("\n")
-    .map((l) => l.trim().split(/\s+/))
-    .find((r) => r[0] === networkInterface && /^<Link#/.test(r[2] ?? ""));
+    .map((line) => line.trim().split(/\s+/))
+    .find((columns) => columns[0] === networkInterface && /^<Link#/.test(columns[2] ?? ""));
   if (!row || row.length < 10) return null;
   const received = Number(row.at(-5));
   const sent = Number(row.at(-2));
@@ -196,13 +197,13 @@ export function stepNetwork(last, networkInterface, traffic, at) {
 /** "820 B", "340 KB", "1.2 MB", "3.4 GB": one decimal under 10, in thousands like size(). */
 export function amount(bytes) {
   const units = ["B", "KB", "MB", "GB", "TB"];
-  let n = Math.max(0, bytes);
-  let i = 0;
-  while (n >= 1000 && i < units.length - 1) {
-    n /= 1000;
-    i += 1;
+  let value = Math.max(0, bytes);
+  let unit = 0;
+  while (value >= 1000 && unit < units.length - 1) {
+    value /= 1000;
+    unit += 1;
   }
-  return `${i > 0 && n < 10 ? n.toFixed(1) : Math.round(n)} ${units[i]}`;
+  return `${unit > 0 && value < 10 ? value.toFixed(1) : Math.round(value)} ${units[unit]}`;
 }
 
 /**

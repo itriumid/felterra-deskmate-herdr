@@ -522,9 +522,9 @@ export default class Dock {
         setShared("deskmate.pet", Date.now());
         cx.notify();
       })
-      .on_mouse_down("right", (e, cx) => {
+      .on_mouse_down("right", (event, cx) => {
         cx.stop_propagation();
-        this.menu(e, cx);
+        this.menu(event, cx);
       })
       .child(base)
       .when(Boolean(over), (el) => el.child(over));
@@ -543,9 +543,9 @@ export default class Dock {
 
   /** The focus timer's items: start one, or stop the one running or ringing. */
   focusItems() {
-    const f = timer();
-    if (f?.ends) {
-      const left = Math.max(1, Math.ceil((f.ends - Date.now()) / 60_000));
+    const focus = timer();
+    if (focus?.ends) {
+      const left = Math.max(1, Math.ceil((focus.ends - Date.now()) / 60_000));
       return [
         {
           label: `Stop the focus timer (${left} minute${left === 1 ? "" : "s"} left)`,
@@ -553,9 +553,12 @@ export default class Dock {
         },
       ];
     }
-    if (f?.done)
+    if (focus?.done)
       return [{ label: "Back from my break", act: { shared: ["deskmate.timer", null] } }];
-    return [15, 25, 50].map((m) => ({ label: `Focus for ${m} minutes`, act: { timer: m } }));
+    return [15, 25, 50].map((minutes) => ({
+      label: `Focus for ${minutes} minutes`,
+      act: { timer: minutes },
+    }));
   }
 
   menuItems() {

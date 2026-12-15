@@ -76,12 +76,13 @@ const METERS = {
           ])
         ).stdout,
       );
-      const r = parseCpu(
+      const reading = parseCpu(
         (await exec("iostat", ["-n", "0", "-c", "2", "-w", "1"], { timeout: 10_000 })).stdout,
       );
-      return r && { ...r, cores: kept.cores };
+      return reading && { ...reading, cores: kept.cores };
     },
-    tip: (r) => `The processors are ${r.percent}% busy${r.cores ? ` · ${r.cores}` : ""}`,
+    tip: (reading) =>
+      `The processors are ${reading.percent}% busy${reading.cores ? ` · ${reading.cores}` : ""}`,
   },
   gpu: {
     option: "show_gpu",
@@ -89,27 +90,28 @@ const METERS = {
     fast: true,
     read: async () =>
       parseGpu((await exec("ioreg", ["-r", "-d", "1", "-w", "0", "-c", "IOAccelerator"])).stdout),
-    tip: (r) =>
-      `The graphics processor is ${r.percent}% busy${r.used ? ` · ${size(r.used)} of memory in use` : ""}`,
+    tip: (reading) =>
+      `The graphics processor is ${reading.percent}% busy${reading.used ? ` · ${size(reading.used)} of memory in use` : ""}`,
   },
   memory: {
     option: "show_memory",
     label: "Memory",
     fast: true,
     read: async (kept) => {
-      kept.memsize ??= Number((await exec("sysctl", ["-n", "hw.memsize"])).stdout.trim());
-      const r = parseMemory((await exec("vm_stat")).stdout, kept.memsize);
-      const p = parseMemoryPressure(
+      kept.memorySize ??= Number((await exec("sysctl", ["-n", "hw.memsize"])).stdout.trim());
+      const reading = parseMemory((await exec("vm_stat")).stdout, kept.memorySize);
+      const pressure = parseMemoryPressure(
         (await exec("sysctl", ["kern.memorystatus_vm_pressure_level", "vm.swapusage"])).stdout,
       );
-      return r && { ...r, ...p };
+      return reading && { ...reading, ...pressure };
     },
-    tip: (r) =>
+    tip: (reading) =>
       [
-        `${size(r.used)} of ${size(r.total)} in use`,
-        `apps ${size(r.apps)}, wired ${size(r.wired)}, compressed ${size(r.compressed)}`,
-        r.pressure && `pressure ${r.pressure}`,
-        r.swap !== null && (r.swap > 0 ? `${amount(r.swap)} swapped to disk` : "no swap"),
+        `${size(reading.used)} of ${size(reading.total)} in use`,
+        `apps ${size(reading.apps)}, wired ${size(reading.wired)}, compressed ${size(reading.compressed)}`,
+        reading.pressure && `pressure ${reading.pressure}`,
+        reading.swap !== null &&
+          (reading.swap > 0 ? `${amount(reading.swap)} swapped to disk` : "no swap"),
       ]
         .filter(Boolean)
         .join(" · "),
@@ -136,11 +138,11 @@ const METERS = {
       kept.network = stepNetwork(kept.network, networkInterface, traffic, Date.now());
       return kept.network;
     },
-    tip: (r) =>
-      r.online && r.status
-        ? `Online through ${r.networkInterface}`
-        : r.online
-          ? `Online through ${r.networkInterface} · ${amount(r.totalDown)} down, ${amount(r.totalUp)} up since the speeds were switched on`
+    tip: (reading) =>
+      reading.online && reading.status
+        ? `Online through ${reading.networkInterface}`
+        : reading.online
+          ? `Online through ${reading.networkInterface} · ${amount(reading.totalDown)} down, ${amount(reading.totalUp)} up since the speeds were switched on`
           : `Offline: this Mac has no route to a network`,
   },
   storage: {
@@ -149,22 +151,22 @@ const METERS = {
     fast: false,
     // The data volume holds your files; its disk's free space is shared with the system's.
     read: async () => {
-      const r = await exec("df", ["-k", "/System/Volumes/Data"]);
-      return parseStorage((r.code === 0 ? r : await exec("df", ["-k", "/"])).stdout);
+      const result = await exec("df", ["-k", "/System/Volumes/Data"]);
+      return parseStorage((result.code === 0 ? result : await exec("df", ["-k", "/"])).stdout);
     },
-    tip: (r) => `${size(r.used)} of ${size(r.total)} used`,
+    tip: (reading) => `${size(reading.used)} of ${size(reading.total)} used`,
   },
   battery: {
     option: "show_battery",
     label: "Battery",
     fast: false,
     read: async () => parseBattery((await exec("pmset", ["-g", "batt"])).stdout),
-    tip: (r) =>
-      r.charging
-        ? `Charging${r.left ? `, full in ${r.left}` : ""}`
-        : r.plugged
+    tip: (reading) =>
+      reading.charging
+        ? `Charging${reading.left ? `, full in ${reading.left}` : ""}`
+        : reading.plugged
           ? "Plugged in"
-          : `On battery${r.left ? `, ${r.left} left` : ""}`,
+          : `On battery${reading.left ? `, ${reading.left} left` : ""}`,
   },
 };
 const SLOW = 60_000;
@@ -173,11 +175,11 @@ const SLOW = 60_000;
  * under pressure (macOS fills memory with cache on purpose, so how much is used says little), or
  * no network.
  */
-function strained(k, r) {
-  if (k === "battery") return r.percent <= 20 && !r.plugged;
-  if (k === "memory" && r.pressure) return r.pressure !== "normal";
-  if (k === "network") return !r.online;
-  return r.percent >= 90;
+function strained(meter, reading) {
+  if (meter === "battery") return reading.percent <= 20 && !reading.plugged;
+  if (meter === "memory" && reading.pressure) return reading.pressure !== "normal";
+  if (meter === "network") return !reading.online;
+  return reading.percent >= 90;
 }
 /**
  * A speed, "340 KB/s", in a slot wide enough for nearly any, so the bar holds still as the numbers
@@ -203,7 +205,7 @@ const speedSlot = (bytes) =>
 const CELL = 2;
 /** The cells marked "#" in rows of a drawing, as [column, row], from `top` down. */
 const drawn = (rows, top = 0) =>
-  rows.flatMap((row, y) => [...row].flatMap((c, x) => (c === "#" ? [[x, y + top]] : [])));
+  rows.flatMap((row, y) => [...row].flatMap((cell, x) => (cell === "#" ? [[x, y + top]] : [])));
 // Wide near the top and long below, with a gap down the middle for its spine.
 // prettier-ignore
 const KITE = drawn([
@@ -336,8 +338,8 @@ const windy = (el, share, animate) =>
         )
     : el;
 
-/** The kite, flying when `online`, fallen when not. */
-function kite(online, t, animate) {
+/** The kite, flying when `online`, fallen when not, in `theme`'s colors. */
+function kite(online, theme, animate) {
   const scene = div()
     .relative()
     .flex_none()
@@ -351,24 +353,26 @@ function kite(online, t, animate) {
     .top(online ? 0 : FALLEN_TOP * CELL)
     .w(12 * CELL)
     .h(14 * CELL)
-    .when(animate, (el) =>
-      el.transition("top", { duration: 700, easing: online ? "ease-out" : "ease-in" }),
+    .when(animate, (element) =>
+      element.transition("top", { duration: 700, easing: online ? "ease-out" : "ease-in" }),
     );
   if (online) {
     const string = KITE_STRING.map(([x, y]) =>
-      windy(cells([[x, y]], t.dim), (13 - y) / 11, animate),
+      windy(cells([[x, y]], theme.dim), (13 - y) / 11, animate),
     );
     const flying = body
-      .child(cells(KITE, t.muted))
-      .children(turns(cells(KITE_TAIL[0], t.muted), cells(KITE_TAIL[1], t.muted), 520, animate));
+      .child(cells(KITE, theme.muted))
+      .children(
+        turns(cells(KITE_TAIL[0], theme.muted), cells(KITE_TAIL[1], theme.muted), 520, animate),
+      );
     return scene.children(string).child(windy(flying, 1, animate));
   }
   // Lifted a cell for a moment now and then by a gust; on the ground the rest of the time.
   const lying = turns(
-    cells(FALLEN, t.blocked),
+    cells(FALLEN, theme.blocked),
     cells(
       FALLEN.map(([x, y]) => [x, y - 1]),
-      t.blocked,
+      theme.blocked,
     ),
     2600,
     animate,
@@ -376,12 +380,12 @@ function kite(online, t, animate) {
     1,
   );
   const tail = turns(
-    cells(FALLEN_TAIL[0], t.blocked),
-    cells(FALLEN_TAIL[1], t.blocked),
+    cells(FALLEN_TAIL[0], theme.blocked),
+    cells(FALLEN_TAIL[1], theme.blocked),
     640,
     animate,
   );
-  return scene.child(cells(SNAPPED, t.dim)).child(body.children(tail).children(lying));
+  return scene.child(cells(SNAPPED, theme.dim)).child(body.children(tail).children(lying));
 }
 
 /** Switches light and dark by setting `appearance` in Herdr's settings.json. */
@@ -457,47 +461,49 @@ export default class TopBar {
   }
 
   /** One meter: its label and number, with a small pixel bar between them if the person wants. */
-  meter(k, r, bars) {
-    const t = colors();
-    const m = METERS[k];
-    const warn = strained(k, r);
-    if (k === "network") return this.networkMeter(r, warn);
-    const label = k === "battery" && r.charging ? "Charging" : m.label;
+  meter(name, reading, bars) {
+    const theme = colors();
+    const definition = METERS[name];
+    const warn = strained(name, reading);
+    if (name === "network") return this.networkMeter(reading, warn);
+    const label = name === "battery" && reading.charging ? "Charging" : definition.label;
     const animate = options().animations;
     const bar = div()
       .flex_none()
       .w(30)
       .h(10)
       .border(2)
-      .border_color(t.muted)
+      .border_color(theme.muted)
       .child(
         div()
-          .id(`meter-${k}-fill`)
+          .id(`meter-${name}-fill`)
           .h_full()
-          .w(Math.round((26 * r.percent) / 100))
-          .bg(warn ? t.blocked : t.accent)
+          .w(Math.round((26 * reading.percent) / 100))
+          .bg(warn ? theme.blocked : theme.accent)
           // Slides to each new reading instead of jumping; a charging battery pulses slowly.
-          .when(animate, (el) => el.transition("width", { duration: 400, easing: "ease-out" }))
-          .when(animate && k === "battery" && r.charging, (el) =>
-            el.loop("opacity", { from: 0.45, to: 1, period: 1600 }),
+          .when(animate, (element) =>
+            element.transition("width", { duration: 400, easing: "ease-out" }),
+          )
+          .when(animate && name === "battery" && reading.charging, (element) =>
+            element.loop("opacity", { from: 0.45, to: 1, period: 1600 }),
           ),
       );
     return div()
-      .id(`meter-${k}`)
+      .id(`meter-${name}`)
       .h_full()
       .px(8)
       .flex()
       .items_center()
       .gap(5)
       .flex_none()
-      .tooltip(m.tip(r))
-      .child(div().text_color(t.muted).child(label))
+      .tooltip(definition.tip(reading))
+      .child(div().text_color(theme.muted).child(label))
       .when(bars, (el) => el.child(bar))
       .child(
         div()
-          .text_color(warn ? t.blocked : t.foreground)
+          .text_color(warn ? theme.blocked : theme.foreground)
           // A mark as well as the rose, so a warning doesn't rest on color alone.
-          .child(warn ? `!${r.percent}%` : `${r.percent}%`),
+          .child(warn ? `!${reading.percent}%` : `${reading.percent}%`),
       );
   }
 
@@ -505,9 +511,9 @@ export default class TopBar {
    * Download and upload speeds while online, or the flying kite when only that's wanted; the
    * fallen kite, in rose, when offline.
    */
-  networkMeter(r, warn) {
-    const t = colors();
-    const el = div()
+  networkMeter(reading, warn) {
+    const theme = colors();
+    const element = div()
       .id("meter-network")
       .h_full()
       .px(8)
@@ -515,21 +521,21 @@ export default class TopBar {
       .items_center()
       .gap(5)
       .flex_none()
-      .tooltip(METERS.network.tip(r));
-    // The kite for online or offline: quiet while all is well, rose when it isn't. The tooltip
+      .tooltip(METERS.network.tip(reading));
+    // The kite for online or offline: quiet while all is well, rose when it isn'theme. The tooltip
     // says it in words for the pointer, and the label for a screen reader.
     const animate = options().animations;
-    if (warn || r.status) {
-      return el
+    if (warn || reading.status) {
+      return element
         .role("image")
-        .accessibility_label(warn ? "Offline" : `Online through ${r.networkInterface}`)
-        .child(kite(!warn, t, animate));
+        .accessibility_label(warn ? "Offline" : `Online through ${reading.networkInterface}`)
+        .child(kite(!warn, theme, animate));
     }
-    return el
-      .child(div().text_color(t.muted).child("Down"))
-      .child(speedSlot(r.down))
-      .child(div().text_color(t.muted).child("Up"))
-      .child(speedSlot(r.up));
+    return element
+      .child(div().text_color(theme.muted).child("Down"))
+      .child(speedSlot(reading.down))
+      .child(div().text_color(theme.muted).child("Up"))
+      .child(speedSlot(reading.up));
   }
 
   item(id, el, onClick, tip) {
@@ -557,10 +563,10 @@ export default class TopBar {
    * stopped from Tompel's menu (right-click him), so it shows nothing until then.
    */
   focusItem() {
-    const t = colors();
-    const f = timer();
-    if (!f) return null;
-    const left = f.ends ? Math.max(0, Math.ceil((f.ends - Date.now()) / 60_000)) : 0;
+    const theme = colors();
+    const focus = timer();
+    if (!focus) return null;
+    const left = focus.ends ? Math.max(0, Math.ceil((focus.ends - Date.now()) / 60_000)) : 0;
     return (
       div()
         .id("focus")
@@ -571,23 +577,23 @@ export default class TopBar {
         .gap(5)
         .flex_none()
         .tooltip(
-          f.ends
+          focus.ends
             ? "Tompel tells you when it's time for a break. Right-click him to stop it."
             : "Time for a break. Right-click Tompel when you're back.",
         )
         // A running timer's dot breathes slowly, so it reads as counting down.
         .child(
-          f.ends
+          focus.ends
             ? div()
                 .w(6)
                 .h(6)
-                .bg(t.accent)
-                .when(options().animations, (el) =>
-                  el.loop("opacity", { from: 0.35, to: 1, period: 2400 }),
+                .bg(theme.accent)
+                .when(options().animations, (element) =>
+                  element.loop("opacity", { from: 0.35, to: 1, period: 2400 }),
                 )
             : div(),
         )
-        .child(div().child(f.ends ? `Focus ${left}m` : "Break time"))
+        .child(div().child(focus.ends ? `Focus ${left}m` : "Break time"))
     );
   }
 
@@ -695,7 +701,7 @@ export default class TopBar {
           ),
       )
       .when(o.show_agents, (el) => el.children(board))
-      .when(o.show_focus && Boolean(timer()), (el) => el.child(this.focusItem()))
+      .when(o.show_focus && Boolean(timer()), (element) => element.child(this.focusItem()))
       .when(quiet(), (el) =>
         el.child(
           this.item(
