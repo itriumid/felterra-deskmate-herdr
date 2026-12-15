@@ -118,6 +118,7 @@
     "show_focus": {
       "kind": "switch",
       "label": "Top bar: focus timer",
+      "description": "The minutes left while a focus timer runs. Start one from Tompel's menu (right-click him).",
       "default": true
     },
     "show_appearance": {

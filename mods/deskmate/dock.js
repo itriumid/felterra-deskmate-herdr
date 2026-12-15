@@ -19,6 +19,7 @@ import {
   setBadge,
   openOverlay,
   checking,
+  home,
 } from "herdr";
 import {
   timer,
@@ -43,6 +44,7 @@ import {
   setQuiet,
   panel,
 } from "./kit.js";
+import { tabLabel } from "./labels.js";
 import { decide, changes, line, key, withSince, ANTICS } from "./tompel.js";
 
 const TILE_H = 30;
@@ -133,9 +135,10 @@ export default class Dock {
       return (own.find((p) => p.focused) ?? own[0])?.branch ?? null;
     };
     const tabTile = (t, nameW, branchW) => {
-      const name = fit(t.name, nameW);
+      const label = tabLabel(t, all, home());
+      const name = fit(label, nameW);
       const b = branchW ? branchOf(t) : null;
-      const branch = b && b !== t.name ? fit(b, branchW) : "";
+      const branch = b && b !== label ? fit(b, branchW) : "";
       const w = 8 + dot(t.status) + measure(name) + (branch ? 8 + measure(branch) : 0) + 8;
       return { kind: "tab", id: t.id, tab: t, name, branch, w: Math.ceil(w) };
     };
@@ -221,7 +224,7 @@ export default class Dock {
       setBadge(blocked ? String(blocked) : null);
     }
 
-    // Petting him (his menu): a happy knead for a moment.
+    // Petting him (a click on him): a happy knead for a moment.
     const pet = shared("deskmate.pet");
     if (pet && pet !== this.petted) {
       if (this.petted !== undefined) {
@@ -331,7 +334,10 @@ export default class Dock {
       const items = x.hidden.map((h) =>
         h.kind === "space"
           ? { label: h.space.name, act: { run: ["space.select", { id: h.space.id }] } }
-          : { label: h.tab.name, act: { run: ["tab.select", { id: h.tab.id }] } },
+          : {
+              label: tabLabel(h.tab, panes(), home()),
+              act: { run: ["tab.select", { id: h.tab.id }] },
+            },
       );
       return panel(div().size_full().flex().items_center().justify_center().child(x.name), {
         shadow: 2,
@@ -508,8 +514,15 @@ export default class Dock {
       .when(state.level === 2 && !walking, (el) =>
         el.loop("top", { from: top, to: top - 4, period: 500 }),
       )
-      .tooltip("Tompel")
-      .on_click((e, cx) => this.menu(e, cx))
+      .tooltip("Tompel: click to pet him, right-click for his menu")
+      .on_click((_e, cx) => {
+        setShared("deskmate.pet", Date.now());
+        cx.notify();
+      })
+      .on_mouse_down("right", (e, cx) => {
+        cx.stop_propagation();
+        this.menu(e, cx);
+      })
       .child(base)
       .when(Boolean(over), (el) => el.child(over));
   }
@@ -525,9 +538,27 @@ export default class Dock {
     cx.notify();
   }
 
+  /** The focus timer's items: start one, or stop the one running or ringing. */
+  focusItems() {
+    const f = timer();
+    if (f?.ends) {
+      const left = Math.max(1, Math.ceil((f.ends - Date.now()) / 60_000));
+      return [
+        {
+          label: `Stop the focus timer (${left} minute${left === 1 ? "" : "s"} left)`,
+          act: { shared: ["deskmate.timer", null] },
+        },
+      ];
+    }
+    if (f?.done)
+      return [{ label: "Back from my break", act: { shared: ["deskmate.timer", null] } }];
+    return [15, 25, 50].map((m) => ({ label: `Focus for ${m} minutes`, act: { timer: m } }));
+  }
+
   menuItems() {
     return [
-      { label: "Pet Tompel", act: { shared: ["deskmate.pet", Date.now()] } },
+      ...this.focusItems(),
+      { sep: true },
       {
         label: "What did I miss?",
         act: {

@@ -22,11 +22,11 @@ doing.
   That's configurable too.
 - **Keeps notes** of everything that happened while you looked away: Tompel's notes, in the dock.
 - **Do not disturb** curls him up in the corner. Nothing pings; the notes still fill up.
-- **A focus timer** in the top bar (15, 25 or 50 minutes). When it rings he yawns, stretches and
-  suggests a break.
+- **A focus timer** in his menu (15, 25 or 50 minutes), counting down in the top bar while it
+  runs. When it rings he yawns, stretches and suggests a break.
 - **Idle antics** when nothing's going on: washing, looking about, kneading. None of them ever
   touches your work.
-- Click him to pet him, or for his menu.
+- Click him to pet him; right-click him for his menu.
 
 Everything happens the moment you ask for it; Tompel catches up afterward. He never slows you down.
 
@@ -56,23 +56,26 @@ it. The Catppuccin colors are adapted where they'd be too faint to read, as `@it
 writes down.
 
 The top bar is yours to arrange too. Each part of it but the menu can be switched off: where you
-are, the agent board, the focus timer, the light and dark switch, the date and the time. The date
-reads "Sat 12 Dec", "12 Dec" or "2026-12-12", the time "1:34 PM" or "13:34". On a Mac it can also
-show the processor's and graphics' load, memory and storage in use, and the battery, as text ("CPU
-23%") or as small bars with the number, and the network's download and upload speeds. Their tooltips
-say more: the processor's cores, what's holding the memory and how hard macOS is working to find
-more, and how much the network has moved since its speeds were last switched on. The network meter can show a kite
-instead of the speeds: online it flies, bobbing on the wind with its tail waving, and offline its
-string snaps and it falls, nose first, in rose. Offline, the speeds give way to the fallen kite too.
-The meter asks only the Mac, never a server, so a dead router or a sign-in page still counts as
-online. The meters start switched off; the processor, graphics, memory and network refresh every 1,
-2, 5 or 15 seconds, storage and the battery once a minute, and only while the window is on screen. A
-meter nearly full, memory under pressure, no network, or a battery at 20% off the charger turns
-rose. The kite, the meter bars sliding to each new reading, a charging battery and a running focus
-timer can be animated; they hold still until you switch on Top bar: animations.
+are, the agent board, the focus timer's countdown, the light and dark switch, the date and the time.
+The date reads "Sat 12 Dec", "12 Dec" or "2026-12-12", the time "1:34 PM" or "13:34". On a Mac it
+can also show the processor's and graphics' load, memory and storage in use, and the battery, as
+text ("CPU 23%") or as small bars with the number, and the network's download and upload speeds.
+Their tooltips say more: the processor's cores, what's holding the memory and how hard macOS is
+working to find more, and how much the network has moved since its speeds were last switched on. The
+network meter can show a kite instead of the speeds: online it flies, bobbing on the wind with its
+tail waving, and offline its string snaps and it falls, nose first, in rose. Offline, the speeds
+give way to the fallen kite too. The meter asks only the Mac, never a server, so a dead router or a
+sign-in page still counts as online. The meters start switched off; the processor, graphics, memory
+and network refresh every 1, 2, 5 or 15 seconds, storage and the battery once a minute, and only
+while the window is on screen. A meter nearly full, memory under pressure, no network, or a battery
+at 20% off the charger turns rose. The kite, the meter bars sliding to each new reading, a charging
+battery and a running focus timer can be animated; they hold still until you switch on Top bar:
+animations.
 
-It works on tall screens as well as wide ones: the dock keeps to one row, the names shorten, and
-the spaces and tabs that don't fit wait behind a "more" tile. The panes follow Herdr's own layout.
+It works on tall screens as well as wide ones: the dock keeps to one row, the names shorten, and the
+spaces and tabs that don't fit wait behind a "more" tile. The panes follow Herdr's own layout. A tab
+Herdr only numbered is called after the folder its terminal is in, and follows it as you move about;
+name the tab and your name stays.
 
 ## Light mode and terminal programs
 
@@ -106,7 +109,8 @@ Then pick Deskmate in Settings › Look.
 
 The same promise as Deskmate: Tompel knows _that_ something happened, never _what_ you typed. Herdr
 doesn't hand keystrokes to mods, and this one doesn't ask. It reads agent states, space and tab
-names, the branches Herdr shows on tabs, and the settings above, and sends nothing anywhere.
+names, the folders and branches of their terminals (shown on tabs), and the settings above, and
+sends nothing anywhere.
 
 The top bar's meters are the one place it runs programs, and only the ones you switch on: macOS's
 own `iostat` and `sysctl` for the processor, `ioreg` for the graphics, `vm_stat` and `sysctl` for

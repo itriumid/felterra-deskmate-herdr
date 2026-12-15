@@ -1,8 +1,7 @@
 // The bar along the top. Left: room for the window buttons, then the Deskmate menu and where
 // you are (space › tab). Right: the agent board (working, needs you, done; click to go to the
-// next one), the focus timer, the meters (processor, graphics, memory, network, storage,
-// battery), light or dark,
-// the date and the time. Each one but the menu can be switched off in Settings › Look, and the
+// next one), the focus timer while one runs, the meters (processor, graphics, memory, network,
+// storage, battery), light or dark, the date and the time. Each one but the menu can be switched off in Settings › Look, and the
 // meters start off: they run macOS's own tools to read, so only those switched on ever run.
 // Dragging the bar moves the window.
 
@@ -20,6 +19,8 @@ import {
   writeTextFile,
   window as appWindow,
   checking,
+  panes,
+  home,
 } from "herdr";
 import {
   colors,
@@ -31,7 +32,6 @@ import {
   day,
   gameItems,
   timer,
-  stopTimer,
   options,
   measure,
 } from "./kit.js";
@@ -49,6 +49,7 @@ import {
   size,
   amount,
 } from "./system.js";
+import { tabLabel } from "./labels.js";
 
 const LIGHTS = 78; // macOS window buttons
 
@@ -551,44 +552,42 @@ export default class TopBar {
       .children(Array.isArray(el) ? el : [el]);
   }
 
+  /**
+   * The focus timer, while one runs or rings: the minutes left, or "Break time". It's started and
+   * stopped from Tompel's menu (right-click him), so it shows nothing until then.
+   */
   focusItem() {
     const t = colors();
     const f = timer();
-    const left = f?.ends ? Math.max(0, Math.ceil((f.ends - Date.now()) / 60_000)) : 0;
-    const label = f?.ends ? `Focus ${left}m` : f?.done ? "Break time" : "Focus";
-    const items = f?.ends
-      ? [{ label: "Stop the timer", act: { shared: ["deskmate.timer", null] } }]
-      : [15, 25, 50].map((m) => ({ label: `Focus for ${m} minutes`, act: { timer: m } }));
-    return this.item(
-      "focus",
-      [
+    if (!f) return null;
+    const left = f.ends ? Math.max(0, Math.ceil((f.ends - Date.now()) / 60_000)) : 0;
+    return (
+      div()
+        .id("focus")
+        .h_full()
+        .px(8)
+        .flex()
+        .items_center()
+        .gap(5)
+        .flex_none()
+        .tooltip(
+          f.ends
+            ? "Tompel tells you when it's time for a break. Right-click him to stop it."
+            : "Time for a break. Right-click Tompel when you're back.",
+        )
         // A running timer's dot breathes slowly, so it reads as counting down.
-        f?.ends
-          ? div()
-              .w(6)
-              .h(6)
-              .bg(t.accent)
-              .when(options().animations, (el) =>
-                el.loop("opacity", { from: 0.35, to: 1, period: 2400 }),
-              )
-          : div(),
-        div()
-          .text_color(f ? t.foreground : t.muted)
-          .child(label),
-      ],
-      () => {
-        if (f?.done) return stopTimer();
-        openOverlay({
-          mod: "deskmate",
-          kind: "popup",
-          at: "pointer",
-          frame: "none",
-          props: { role: "menu", items },
-        });
-      },
-      f?.ends
-        ? "Tompel tells you when it's time for a break"
-        : "A focus timer: Tompel tells you when to take a break",
+        .child(
+          f.ends
+            ? div()
+                .w(6)
+                .h(6)
+                .bg(t.accent)
+                .when(options().animations, (el) =>
+                  el.loop("opacity", { from: 0.35, to: 1, period: 2400 }),
+                )
+            : div(),
+        )
+        .child(div().child(f.ends ? `Focus ${left}m` : "Break time"))
     );
   }
 
@@ -689,10 +688,14 @@ export default class TopBar {
           .truncate()
           .px(8)
           .text_color(t.muted)
-          .child(o.show_place && shown ? `${shown.name}${tab ? ` › ${tab.name}` : ""}` : ""),
+          .child(
+            o.show_place && shown
+              ? `${shown.name}${tab ? ` › ${tabLabel(tab, panes(), home())}` : ""}`
+              : "",
+          ),
       )
       .when(o.show_agents, (el) => el.children(board))
-      .when(o.show_focus, (el) => el.child(this.focusItem()))
+      .when(o.show_focus && Boolean(timer()), (el) => el.child(this.focusItem()))
       .when(quiet(), (el) =>
         el.child(
           this.item(
