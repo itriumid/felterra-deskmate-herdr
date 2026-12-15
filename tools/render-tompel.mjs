@@ -23,7 +23,7 @@ const { draw, RESTING, WIDTH, HEIGHT, COLORS } = await import(
 );
 
 const SCALE = 4;
-const CROP = { x: 20, y: 4, w: 76, h: 76 };
+const CROP = { x: 20, y: 4, width: 76, height: 76 };
 
 // Every pose Deskmate for Herdr uses, named for what he's doing.
 const POSES = {
@@ -155,20 +155,20 @@ const PROPS = { "knit-left": knitting("left"), "knit-right": knitting("right") }
 /** The pose drawn, with its props painted on. */
 function art(name) {
   const pixels = draw({ ...RESTING, ...POSES[name] });
-  PROPS[name]?.((x, y, [r, g, b]) => {
-    if (x < 0 || y < 0 || x >= CROP.w || y >= CROP.h) return;
-    pixels.set([r, g, b, 255], ((CROP.y + y) * WIDTH + CROP.x + x) * 4);
+  PROPS[name]?.((x, y, [red, green, blue]) => {
+    if (x < 0 || y < 0 || x >= CROP.width || y >= CROP.height) return;
+    pixels.set([red, green, blue, 255], ((CROP.y + y) * WIDTH + CROP.x + x) * 4);
   });
   return pixels;
 }
 
 function crc32(bytes) {
-  let c,
+  let value,
     crc = 0xffffffff;
-  for (const b of bytes) {
-    c = (crc ^ b) & 0xff;
-    for (let k = 0; k < 8; k++) c = c & 1 ? 0xedb88320 ^ (c >>> 1) : c >>> 1;
-    crc = (crc >>> 8) ^ c;
+  for (const byte of bytes) {
+    value = (crc ^ byte) & 0xff;
+    for (let bit = 0; bit < 8; bit++) value = value & 1 ? 0xedb88320 ^ (value >>> 1) : value >>> 1;
+    crc = (crc >>> 8) ^ value;
   }
   return (crc ^ 0xffffffff) >>> 0;
 }
@@ -202,18 +202,18 @@ function png(width, height, rgba) {
 
 /** His art pixels in the crop, each SCALE x SCALE, optionally mirrored. */
 function frame(art, mirrored) {
-  const [w, h] = [CROP.w * SCALE, CROP.h * SCALE];
-  const out = new Uint8Array(w * h * 4);
-  for (let y = 0; y < CROP.h; y++) {
-    for (let x = 0; x < CROP.w; x++) {
-      const from = ((CROP.y + y) * WIDTH + CROP.x + (mirrored ? CROP.w - 1 - x : x)) * 4;
+  const [width, height] = [CROP.width * SCALE, CROP.height * SCALE];
+  const out = new Uint8Array(width * height * 4);
+  for (let y = 0; y < CROP.height; y++) {
+    for (let x = 0; x < CROP.width; x++) {
+      const from = ((CROP.y + y) * WIDTH + CROP.x + (mirrored ? CROP.width - 1 - x : x)) * 4;
       for (let dy = 0; dy < SCALE; dy++) {
         for (let dx = 0; dx < SCALE; dx++)
-          out.set(art.subarray(from, from + 4), ((y * SCALE + dy) * w + x * SCALE + dx) * 4);
+          out.set(art.subarray(from, from + 4), ((y * SCALE + dy) * width + x * SCALE + dx) * 4);
       }
     }
   }
-  return png(w, h, out);
+  return png(width, height, out);
 }
 
 // Nothing may sit outside the crop, or he'd be cut off.
@@ -221,7 +221,8 @@ for (const name of Object.keys(POSES)) {
   const pixels = art(name);
   for (let y = 0; y < HEIGHT; y++) {
     for (let x = 0; x < WIDTH; x++) {
-      const inside = x >= CROP.x && x < CROP.x + CROP.w && y >= CROP.y && y < CROP.y + CROP.h;
+      const inside =
+        x >= CROP.x && x < CROP.x + CROP.width && y >= CROP.y && y < CROP.y + CROP.height;
       if (!inside && pixels[(y * WIDTH + x) * 4 + 3])
         throw new Error(`pose ${name} draws outside the crop at ${x},${y}`);
     }
@@ -229,7 +230,7 @@ for (const name of Object.keys(POSES)) {
 }
 
 mkdirSync(output, { recursive: true });
-for (const f of readdirSync(output)) if (f.endsWith(".png")) rmSync(resolve(output, f));
+for (const file of readdirSync(output)) if (file.endsWith(".png")) rmSync(resolve(output, file));
 for (const name of Object.keys(POSES)) {
   const pixels = art(name);
   writeFileSync(resolve(output, `${name}.png`), frame(pixels, false));

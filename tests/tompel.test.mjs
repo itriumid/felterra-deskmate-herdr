@@ -21,7 +21,7 @@ const spaces = [
   { id: "s1", active: true },
   { id: "s2", active: false },
 ];
-const agent = (o) => ({
+const agent = (overrides) => ({
   address: "t1",
   space: "s2",
   space_name: "website",
@@ -31,7 +31,7 @@ const agent = (o) => ({
   since: NOW,
   focused: false,
   program: { name: "Claude Code" },
-  ...o,
+  ...overrides,
 });
 const run = (agents, extra = {}) =>
   decide({ agents, spaces, quiet: false, options, now: NOW, ...extra });
@@ -42,9 +42,9 @@ test("he naps when nothing runs", () => {
 });
 
 test("he sits by the shown space while agents idle", () => {
-  const d = run([agent({ status: "idle" })]);
-  assert.equal(d.pose, "rest");
-  assert.equal(d.spot, "s1");
+  const decision = run([agent({ status: "idle" })]);
+  assert.equal(decision.pose, "rest");
+  assert.equal(decision.spot, "s1");
 });
 
 test("he knits while agents work, faster the more are busy, never faster than 350 ms a stitch", () => {
@@ -54,7 +54,9 @@ test("he knits while agents work, faster the more are busy, never faster than 35
     run([agent({ status: "working" }), agent({ address: "t2", status: "working" })]).pace,
     790,
   );
-  const many = Array.from({ length: 9 }, (_, i) => agent({ address: `t${i}`, status: "working" }));
+  const many = Array.from({ length: 9 }, (_, index) =>
+    agent({ address: `t${index}`, status: "working" }),
+  );
   assert.equal(run(many).pace, 350);
 });
 
@@ -69,23 +71,23 @@ test("a blocked agent takes him to its space, and he gets louder as it waits", (
 });
 
 test("with escalation off he stays at the first level", () => {
-  const d = decide({
+  const decision = decide({
     agents: [agent({ status: "blocked", since: NOW - SWAT_AFTER })],
     spaces,
     quiet: false,
     options: { ...options, escalate: false },
     now: NOW,
   });
-  assert.equal(d.pose, "alert");
+  assert.equal(decision.pose, "alert");
 });
 
 test("the oldest blocked agent comes first, before anything done", () => {
-  const d = run([
+  const decision = run([
     agent({ address: "t2", status: "done", space: "s1" }),
     agent({ address: "t3", status: "blocked", since: NOW - 5 }),
     agent({ address: "t4", status: "blocked", since: NOW - 50 }),
   ]);
-  assert.equal(d.agent.address, "t4");
+  assert.equal(decision.agent.address, "t4");
 });
 
 test("a finished agent pleases him; looking at it or dismissing it ends that", () => {
@@ -102,26 +104,26 @@ test("a dismissal lasts only while the agent stays in that state", () => {
 });
 
 test("do not disturb curls him up in the corner, saying nothing", () => {
-  const d = run([agent({ status: "blocked" })], { quiet: true });
-  assert.deepEqual([d.spot, d.pose, d.balloon], ["corner", "sleep", false]);
+  const decision = run([agent({ status: "blocked" })], { quiet: true });
+  assert.deepEqual([decision.spot, decision.pose, decision.balloon], ["corner", "sleep", false]);
 });
 
 test("balloons follow the setting", () => {
   assert.equal(run([agent({ status: "blocked" })]).balloon, true);
-  const d = decide({
+  const decision = decide({
     agents: [agent({ status: "blocked" })],
     spaces,
     quiet: false,
     options: { ...options, balloons: "never" },
     now: NOW,
   });
-  assert.equal(d.balloon, false);
+  assert.equal(decision.balloon, false);
 });
 
 test("notes record what changed", () => {
   const before = [agent({ status: "working" }), agent({ address: "t2", status: "idle" })];
   const after = [agent({ status: "done" }), agent({ address: "t3", status: "working" })];
-  const texts = changes(before, after).map((c) => c.text);
+  const texts = changes(before, after).map((change) => change.text);
   assert.deepEqual(texts, ["Claude Code in website finished.", "Claude Code in website left."]);
 });
 
@@ -187,7 +189,7 @@ test("a pet or an antic never comes twice running", () => {
 test("every frame a move names has been drawn", () => {
   for (const moves of [PETS, ANTICS]) {
     for (const [name, move] of Object.entries(moves)) {
-      assert.ok(move.ms > 0, name);
+      assert.ok(move.duration > 0, name);
       assert.ok(move.frames.length === 1 || move.period >= 100, name);
       for (const frame of move.frames) {
         const file = new URL(`../mods/deskmate/img/tompel/${frame}.png`, import.meta.url);

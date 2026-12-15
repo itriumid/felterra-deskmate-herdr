@@ -6,20 +6,21 @@ import { div, image } from "gpui-kit";
 import { props, closeOverlay, run } from "herdr";
 import { colors, root, panel, statusDot } from "./kit.js";
 
-const forAgent = (p) => Boolean(p.action?.name?.startsWith("agent.") || p.action?.args?.terminal);
+const forAgent = (properties) =>
+  Boolean(properties.action?.name?.startsWith("agent.") || properties.action?.args?.terminal);
 const LEVEL = { error: "blocked", warning: "working", success: "done", info: "idle" };
 
 export default class Toast {
   init() {
-    const p = props() ?? {};
-    this.skip = forAgent(p);
-    if (this.skip) closeOverlay(p.overlay);
+    const properties = props() ?? {};
+    this.skip = forAgent(properties);
+    if (this.skip) closeOverlay(properties.overlay);
   }
 
   render(_cx) {
     if (this.skip) return div();
-    const t = colors();
-    const p = props() ?? {};
+    const palette = colors();
+    const properties = props() ?? {};
     const body = div()
       .id("toast")
       .size_full()
@@ -29,13 +30,13 @@ export default class Toast {
       .px(12)
       .cursor_pointer()
       .on_click(() => {
-        if (p.action?.name) run(p.action.name, p.action.args ?? {});
-        closeOverlay(p.overlay);
+        if (properties.action?.name) run(properties.action.name, properties.action.args ?? {});
+        closeOverlay(properties.overlay);
       })
       .child(
-        p.icon
-          ? image(p.icon).w(16).h(16).flex_none()
-          : statusDot(LEVEL[p.level] ?? "idle", { pulse: false }),
+        properties.icon
+          ? image(properties.icon).w(16).h(16).flex_none()
+          : statusDot(LEVEL[properties.level] ?? "idle", { pulse: false }),
       )
       .child(
         div()
@@ -46,12 +47,17 @@ export default class Toast {
           .child(
             div()
               .truncate()
-              .child(p.title ?? ""),
+              .child(properties.title ?? ""),
           )
-          .when(Boolean(p.body), (el) =>
-            el.child(div().truncate().text_color(t.muted).child(String(p.body).split("\n")[0])),
+          .when(Boolean(properties.body), (element) =>
+            element.child(
+              div()
+                .truncate()
+                .text_color(palette.muted)
+                .child(String(properties.body).split("\n")[0]),
+            ),
           ),
       );
-    return root(div().size_full()).child(panel(body, { bg: t.popover }));
+    return root(div().size_full()).child(panel(body, { background: palette.popover }));
   }
 }

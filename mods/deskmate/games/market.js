@@ -11,17 +11,18 @@ import { colors, button, accentLine, BIG } from "../kit.js";
 import { gameFrame } from "./frame.js";
 
 const SUITS = [
-  { name: "fish", color: (t) => t.ansi4 },
-  { name: "yarn", color: (t) => t.ansi1 },
-  { name: "bells", color: (t) => t.ansi3 },
-  { name: "paws", color: (t) => t.ansi5 },
+  { name: "fish", color: (palette) => palette.ansi4 },
+  { name: "yarn", color: (palette) => palette.ansi1 },
+  { name: "bells", color: (palette) => palette.ansi3 },
+  { name: "paws", color: (palette) => palette.ansi5 },
 ];
 const FACES = { 11: ["P", "Patch"], 12: ["G", "Granny Whiskers"], 13: ["E", "the Elder"] };
-const CARD_W = 72;
-const CARD_H = 96;
+const CARD_WIDTH = 72;
+const CARD_HEIGHT = 96;
 
-const label = (r) => FACES[r]?.[0] ?? String(r);
-const neighbors = (a, b) => Math.abs(a - b) === 1 || Math.abs(a - b) === 12;
+const label = (rank) => FACES[rank]?.[0] ?? String(rank);
+const neighbors = (first, second) =>
+  Math.abs(first - second) === 1 || Math.abs(first - second) === 12;
 
 export default class Market {
   init() {
@@ -31,10 +32,11 @@ export default class Market {
 
   deal() {
     const deck = [];
-    for (let s = 0; s < 4; s++) for (let r = 1; r <= 13; r++) deck.push({ s, r });
-    for (let i = deck.length - 1; i > 0; i--) {
-      const j = Math.floor(Math.random() * (i + 1));
-      [deck[i], deck[j]] = [deck[j], deck[i]];
+    for (let suit = 0; suit < 4; suit++)
+      for (let rank = 1; rank <= 13; rank++) deck.push({ suit, rank });
+    for (let index = deck.length - 1; index > 0; index--) {
+      const other = Math.floor(Math.random() * (index + 1));
+      [deck[index], deck[other]] = [deck[other], deck[index]];
     }
     this.stalls = Array.from({ length: 7 }, () => deck.splice(0, 5));
     this.basket = [deck.pop()];
@@ -47,70 +49,76 @@ export default class Market {
   }
 
   moves() {
-    return this.stalls.some((s) => s.length && neighbors(s[s.length - 1].r, this.top.r));
+    return this.stalls.some(
+      (stall) => stall.length && neighbors(stall[stall.length - 1].rank, this.top.rank),
+    );
   }
 
   check() {
-    if (this.stalls.every((s) => !s.length)) {
+    if (this.stalls.every((stall) => !stall.length)) {
       this.over = "won";
       this.wins++;
     } else if (!this.cart.length && !this.moves()) this.over = "lost";
   }
 
-  card(c, id, o = {}) {
-    const t = colors();
-    const suit = SUITS[c.s];
+  card(card, id, choices = {}) {
+    const palette = colors();
+    const suit = SUITS[card.suit];
     return div()
       .id(id)
-      .w(CARD_W)
-      .h(CARD_H)
-      .bg(t.popover)
+      .w(CARD_WIDTH)
+      .h(CARD_HEIGHT)
+      .bg(palette.popover)
       .border(2)
-      .border_color(o.playable ? accentLine() : t.border)
+      .border_color(choices.playable ? accentLine() : palette.border)
       .flex()
       .flex_col()
       .justify_between()
       .px(4)
-      .py(o.covered ? 1 : 4)
-      .text_color(suit.color(t))
-      .when(Boolean(o.playable), (el) => el.cursor_pointer().hover((s) => s.bg(t.selected)))
-      .when(Boolean(o.onClick), (el) =>
-        el.on_click((_e, cx) => {
-          o.onClick();
+      .py(choices.covered ? 1 : 4)
+      .text_color(suit.color(palette))
+      .when(Boolean(choices.playable), (element) =>
+        element.cursor_pointer().hover((style) => style.bg(palette.selected)),
+      )
+      .when(Boolean(choices.onClick), (element) =>
+        element.on_click((_event, cx) => {
+          choices.onClick();
           cx.notify();
         }),
       )
-      .when(Boolean(FACES[c.r]), (el) => el.tooltip(`${FACES[c.r][1]} of ${suit.name}`))
+      .when(Boolean(FACES[card.rank]), (element) =>
+        element.tooltip(`${FACES[card.rank][1]} of ${suit.name}`),
+      )
       .child(
-        o.covered
-          ? div().child(`${label(c.r)} ${suit.name}`)
-          : div().text_size(BIG).line_height("34px").child(label(c.r)),
+        choices.covered
+          ? div().child(`${label(card.rank)} ${suit.name}`)
+          : div().text_size(BIG).line_height("34px").child(label(card.rank)),
       )
       .child(div().flex().justify_end().child(suit.name));
   }
 
   render(_cx) {
-    const t = colors();
-    const stalls = this.stalls.map((s, i) =>
+    const palette = colors();
+    const stalls = this.stalls.map((stall, index) =>
       div()
         .relative()
-        .w(CARD_W)
-        .h(CARD_H + 4 * 20)
+        .w(CARD_WIDTH)
+        .h(CARD_HEIGHT + 4 * 20)
         .children(
-          s.map((c, k) => {
-            const topCard = k === s.length - 1;
-            const playable = topCard && !this.over && neighbors(c.r, this.top.r);
+          stall.map((card, position) => {
+            const topCard = position === stall.length - 1;
+            const playable = topCard && !this.over && neighbors(card.rank, this.top.rank);
             return div()
               .absolute()
-              .top(k * 20)
+              .top(position * 20)
               .left(0)
               .child(
-                this.card(c, `stall-${i}-${k}`, {
+                this.card(card, `stall-${index}-${position}`, {
                   covered: !topCard,
                   playable,
                   onClick: playable
                     ? () => {
-                        this.basket.push(s.pop());
+                        this.basket.push(stall.pop());
                         this.check();
                       }
                     : null,
@@ -121,17 +129,17 @@ export default class Market {
     );
     const cart = div()
       .id("cart")
-      .w(CARD_W)
-      .h(CARD_H)
+      .w(CARD_WIDTH)
+      .h(CARD_HEIGHT)
       .border(2)
-      .border_color(t.border)
-      .bg(this.cart.length ? t.accent : t.canvas)
-      .text_color(t.accent_foreground)
+      .border_color(palette.border)
+      .bg(this.cart.length ? palette.accent : palette.canvas)
+      .text_color(palette.accent_foreground)
       .flex()
       .items_center()
       .justify_center()
-      .when(this.cart.length > 0 && !this.over, (el) =>
-        el.cursor_pointer().on_click((_e, cx) => {
+      .when(this.cart.length > 0 && !this.over, (element) =>
+        element.cursor_pointer().on_click((_event, cx) => {
           this.basket.push(this.cart.pop());
           this.check();
           cx.notify();
@@ -150,7 +158,7 @@ export default class Market {
       .flex_col()
       .gap(12)
       .p(12)
-      .bg(t.canvas)
+      .bg(palette.canvas)
       .child(div().flex().gap(10).children(stalls))
       .child(
         div()
@@ -167,7 +175,11 @@ export default class Market {
               .child(
                 div()
                   .text_color(
-                    this.over === "won" ? t.done : this.over === "lost" ? t.blocked : t.muted,
+                    this.over === "won"
+                      ? palette.done
+                      : this.over === "lost"
+                        ? palette.blocked
+                        : palette.muted,
                   )
                   .child(message),
               )

@@ -21,62 +21,63 @@ export const BIG = 33;
 export const LINE = 20;
 
 /** How wide Tompel's confirmation is: his picture and two lines of words at 16.5 px. */
-export const CONFIRM_W = 480;
+export const CONFIRM_WIDTH = 480;
 /**
- * Opens Tompel's confirmation (confirm.js) with `p` as its props: title, text, command, args,
+ * Opens Tompel's confirmation (confirm.js) with `properties` as its props: title, text, command, args,
  * yes. Herdr's own dialog is narrower than the panel, so it's told the width (plus the shadow).
  */
-export const confirmDialog = (p) =>
+export const confirmDialog = (properties) =>
   openOverlay({
     mod: "deskmate",
     kind: "dialog",
     frame: "none",
-    width: CONFIRM_W + 4,
-    props: { role: "confirm", ...p },
+    width: CONFIRM_WIDTH + 4,
+    props: { role: "confirm", ...properties },
   });
 
 /** The theme's colors, by name. */
 export const colors = () => theme();
 /** The layout's options with their defaults filled in. */
 export function options() {
-  const o = layoutOptions() ?? {};
+  const preferences = layoutOptions() ?? {};
   return {
-    balloons: o.balloons ?? "needed",
-    escalate: o.escalate ?? true,
-    confirm: o.confirm ?? "processes",
-    antics: o.antics ?? true,
-    sounds: o.sounds ?? true,
-    size: o.size ?? "medium",
+    balloons: preferences.balloons ?? "needed",
+    escalate: preferences.escalate ?? true,
+    confirm: preferences.confirm ?? "processes",
+    antics: preferences.antics ?? true,
+    sounds: preferences.sounds ?? true,
+    size: preferences.size ?? "medium",
     // The top bar: what it shows, and how.
-    show_place: o.show_place ?? true,
-    show_agents: o.show_agents ?? true,
-    show_focus: o.show_focus ?? true,
-    show_appearance: o.show_appearance ?? true,
-    show_date: o.show_date ?? true,
-    date_format: o.date_format ?? "weekday",
-    show_time: o.show_time ?? true,
-    clock: o.clock ?? "12",
-    show_cpu: o.show_cpu ?? false,
-    show_gpu: o.show_gpu ?? false,
-    show_memory: o.show_memory ?? false,
-    show_network: o.show_network ?? false,
-    network: o.network ?? "speeds",
-    show_storage: o.show_storage ?? false,
-    show_battery: o.show_battery ?? false,
-    meters: o.meters ?? "text",
-    refresh: o.refresh ?? "5",
+    show_place: preferences.show_place ?? true,
+    show_agents: preferences.show_agents ?? true,
+    show_focus: preferences.show_focus ?? true,
+    show_appearance: preferences.show_appearance ?? true,
+    show_date: preferences.show_date ?? true,
+    date_format: preferences.date_format ?? "weekday",
+    show_time: preferences.show_time ?? true,
+    clock: preferences.clock ?? "12",
+    show_cpu: preferences.show_cpu ?? false,
+    show_gpu: preferences.show_gpu ?? false,
+    show_memory: preferences.show_memory ?? false,
+    show_network: preferences.show_network ?? false,
+    network: preferences.network ?? "speeds",
+    show_storage: preferences.show_storage ?? false,
+    show_battery: preferences.show_battery ?? false,
+    meters: preferences.meters ?? "text",
+    refresh: preferences.refresh ?? "5",
     // Off unless asked for: Herdr doesn't pass on the system's reduced-motion setting, so motion
     // waits for someone to want it.
-    animations: o.animations ?? false,
+    animations: preferences.animations ?? false,
   };
 }
 export const dark = () => Boolean(settings()?.dark);
 
 /** How wide `text` is in Itrium Pixel at `size` px. */
 export function measure(text, size = TEXT) {
-  let w = 0;
-  for (const c of String(text ?? "")) w += c === " " ? SPACE : (ADVANCES[c] ?? ADVANCES["?"]);
-  return (w * size) / LINE_HEIGHT;
+  let width = 0;
+  for (const character of String(text ?? ""))
+    width += character === " " ? SPACE : (ADVANCES[character] ?? ADVANCES["?"]);
+  return (width * size) / LINE_HEIGHT;
 }
 
 /** `text` cut to fit `width` px, with an ellipsis. */
@@ -85,16 +86,16 @@ export function fit(text, width, size = TEXT) {
   if (measure(text, size) <= width) return text;
   const dots = measure("…", size);
   let out = "";
-  for (const c of text) {
-    if (measure(out + c, size) + dots > width) break;
-    out += c;
+  for (const character of text) {
+    if (measure(out + character, size) + dots > width) break;
+    out += character;
   }
   return out + "…";
 }
 
 /** The root of every role: the font, text size and text color (the theme's, unless given). */
-export function root(el, color) {
-  return el
+export function root(element, color) {
+  return element
     .font_family(FONT)
     .text_size(TEXT)
     .line_height(`${LINE}px`)
@@ -102,39 +103,39 @@ export function root(el, color) {
 }
 
 /** The time as the person chose: "1:34 PM" or "13:34". */
-export const clock = (d) => formatClock(d, options().clock);
+export const clock = (date) => formatClock(date, options().clock);
 /** The date as the person chose: "Sat 12 Dec", "12 Dec" or "2026-12-12". */
-export const day = (d) => formatDate(d, options().date_format);
+export const day = (date) => formatDate(date, options().date_format);
 
 /**
  * A pixel panel: a 2 px outline, a 1 px highlight inside its top edge, and a hard 3 px shadow
  * down and right, the way pixel-art interfaces draw depth. `inner` is the content element.
  */
-export function panel(inner, o = {}) {
-  const t = colors();
-  const shadow = o.shadow ?? 3;
+export function panel(inner, choices = {}) {
+  const palette = colors();
+  const shadow = choices.shadow ?? 3;
   return div()
     .relative()
-    .when(o.fill !== false, (el) => el.size_full())
-    .when(Boolean(o.id), (el) => el.id(o.id))
-    .when(shadow > 0, (el) =>
-      el.child(
+    .when(choices.fill !== false, (element) => element.size_full())
+    .when(Boolean(choices.id), (element) => element.id(choices.id))
+    .when(shadow > 0, (element) =>
+      element.child(
         div()
           .absolute()
           .top(shadow)
           .left(shadow)
           .size_full()
-          .bg(o.shadowColor ?? t.border),
+          .bg(choices.shadowColor ?? palette.border),
       ),
     )
     .child(
       div()
         .relative()
         .w_full()
-        .when(o.fill !== false, (el) => el.h_full())
-        .bg(o.bg ?? t.surface)
+        .when(choices.fill !== false, (element) => element.h_full())
+        .bg(choices.background ?? palette.surface)
         .border(2)
-        .border_color(o.edge ?? t.border)
+        .border_color(choices.edge ?? palette.border)
         .child(
           div()
             .absolute()
@@ -142,43 +143,49 @@ export function panel(inner, o = {}) {
             .left(0)
             .w_full()
             .h(1)
-            .bg(o.highlight ?? t.raised),
+            .bg(choices.highlight ?? palette.raised),
         )
         .child(inner),
     );
 }
 
 /** A small pixel button: text or an icon, with a hover state. */
-export function button(id, label, onClick, o = {}) {
-  const t = colors();
-  const w = o.w ?? Math.ceil(measure(label) + 16);
+export function button(id, label, onClick, choices = {}) {
+  const palette = colors();
+  const width = choices.width ?? Math.ceil(measure(label) + 16);
   return div()
     .id(id)
     .flex_none()
-    .h(o.h ?? 24)
-    .w(w)
+    .h(choices.height ?? 24)
+    .w(width)
     .flex()
     .items_center()
     .justify_center()
-    .bg(o.primary ? t.accent : t.raised)
-    .text_color(o.primary ? t.accent_foreground : t.foreground)
+    .bg(choices.primary ? palette.accent : palette.raised)
+    .text_color(choices.primary ? palette.accent_foreground : palette.foreground)
     .border(1)
-    .border_color(o.primary ? t.accent : t.border)
+    .border_color(choices.primary ? palette.accent : palette.border)
     .cursor_pointer()
-    .hover((s) => s.bg(o.primary ? t.accent : t.hover).border_color(t.ring))
-    .on_mouse_down("left", (_e, cx) => cx.stop_propagation())
-    .on_click((e, cx) => {
-      onClick?.(e, cx);
+    .hover((style) =>
+      style.bg(choices.primary ? palette.accent : palette.hover).border_color(palette.ring),
+    )
+    .on_mouse_down("left", (_event, cx) => cx.stop_propagation())
+    .on_click((event, cx) => {
+      onClick?.(event, cx);
       cx.notify();
     })
-    .when(Boolean(o.tooltip), (el) => el.tooltip(o.tooltip))
+    .when(Boolean(choices.tooltip), (element) => element.tooltip(choices.tooltip))
     .child(label);
 }
 
 /** A status color by agent status. */
 export function statusColor(status) {
-  const t = colors();
-  return { working: t.working, blocked: t.blocked, done: t.done, idle: t.idle }[status] ?? t.dim;
+  const palette = colors();
+  return (
+    { working: palette.working, blocked: palette.blocked, done: palette.done, idle: palette.idle }[
+      status
+    ] ?? palette.dim
+  );
 }
 
 /**
@@ -202,21 +209,21 @@ const GLYPH = { working: "•", blocked: "!", done: "✓", idle: "–" };
  * where the status colors are too faint, so it takes the accent's text color and the glyph
  * carries the meaning. A space with no agents gets none (the caller leaves it out).
  */
-export const DOT_W = 10;
+export const DOT_WIDTH = 10;
 export const hasDot = (status) => Boolean(GLYPH[status]);
-export function statusDot(status, o = {}) {
+export function statusDot(status, choices = {}) {
   const glyph = GLYPH[status];
   if (!glyph) return div();
-  const el = div()
+  const element = div()
     .flex_none()
-    .w(DOT_W)
+    .w(DOT_WIDTH)
     .flex()
     .justify_center()
-    .text_color(o.onAccent ? colors().accent_foreground : statusColor(status))
+    .text_color(choices.onAccent ? colors().accent_foreground : statusColor(status))
     .child(glyph ?? "");
-  return status === "blocked" && o.pulse !== false
-    ? el.loop("opacity", { from: 0.35, to: 1, period: 900 })
-    : el;
+  return status === "blocked" && choices.pulse !== false
+    ? element.loop("opacity", { from: 0.35, to: 1, period: 900 })
+    : element;
 }
 
 /** One of Tompel's frames: `pose`, facing left (his default) or right. */
@@ -255,8 +262,8 @@ export const setQuiet = (on) => setShared("deskmate.quiet", on);
 
 /** The games, as menu items. */
 export const gameItems = () =>
-  Object.entries(GAMES).map(([game, g]) => ({
-    label: g.title,
+  Object.entries(GAMES).map(([game, definition]) => ({
+    label: definition.title,
     act: { overlay: gameWindow(game) },
   }));
 

@@ -9,8 +9,8 @@ import { tabLabel } from "./labels.js";
 /** The programs still running in these tabs, by name. Shells don't count. */
 const runningIn = (tabIds) =>
   panes()
-    .filter((p) => tabIds.has(p.tab) && p.terminal && p.program && !p.program.shell)
-    .map((p) => p.program.name);
+    .filter((pane) => tabIds.has(pane.tab) && pane.terminal && pane.program && !pane.program.shell)
+    .map((pane) => pane.program.name);
 
 function ask(decision, command, args) {
   if (!decision.ask) {
@@ -25,20 +25,23 @@ function ask(decision, command, args) {
 export function close(kind, id) {
   const confirm = options().confirm;
   if (kind === "space") {
-    const s = spaces().find((x) => x.id === id);
-    if (!s) return;
-    const running = runningIn(new Set((s.tabs ?? []).map((t) => t.id)));
+    const space = spaces().find((candidate) => candidate.id === id);
+    if (!space) return;
+    const running = runningIn(new Set((space.tabs ?? []).map((tab) => tab.id)));
     // Herdr asks before closing a space too; Tompel has asked already, or was told not to.
-    ask(closing({ kind, name: s.name, running, confirm }), "space.close", { id, confirmed: true });
+    ask(closing({ kind, name: space.name, running, confirm }), "space.close", {
+      id,
+      confirmed: true,
+    });
   } else {
-    const t = spaces()
-      .flatMap((x) => x.tabs ?? [])
-      .find((x) => x.id === id);
-    if (!t) return;
+    const tab = spaces()
+      .flatMap((space) => space.tabs ?? [])
+      .find((candidate) => candidate.id === id);
+    if (!tab) return;
     ask(
       closing({
         kind,
-        name: tabLabel(t, panes(), home()),
+        name: tabLabel(tab, panes(), home()),
         running: runningIn(new Set([id])),
         confirm,
       }),

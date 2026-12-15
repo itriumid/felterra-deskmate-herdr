@@ -10,10 +10,10 @@ import Machine from "./machine.js";
 const GAMES = { peat: Peat, fireflies: Fireflies, hop: Hop, market: Market, machine: Machine };
 
 export default class Game {
-  init(p, cx) {
-    const Kind = GAMES[(props() ?? p ?? {}).game] ?? Peat;
+  init(properties, cx) {
+    const Kind = GAMES[(props() ?? properties ?? {}).game] ?? Peat;
     this.game = new Kind();
-    this.game.init(p, cx);
+    this.game.init(properties, cx);
   }
 
   render(cx) {

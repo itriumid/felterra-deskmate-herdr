@@ -75,7 +75,7 @@ test("a Mac without a battery shows none", () => {
 });
 
 test("memory used counts app memory, wired memory and the compressor", () => {
-  const vm = [
+  const vmStat = [
     "Mach Virtual Memory Statistics: (page size of 16384 bytes)",
     "Pages free:                                    46213.",
     "Pages wired down:                             127874.",
@@ -83,9 +83,9 @@ test("memory used counts app memory, wired memory and the compressor", () => {
     "Anonymous pages:                              344969.",
     "Pages occupied by compressor:                  69941.",
   ].join("\n");
-  const m = parseMemory(vm, 17_179_869_184);
-  assert.equal(m.used, (344969 - 30233 + 127874 + 69941) * 16384);
-  assert.equal(m.percent, 49);
+  const memory = parseMemory(vmStat, 17_179_869_184);
+  assert.equal(memory.used, (344969 - 30233 + 127874 + 69941) * 16384);
+  assert.equal(memory.percent, 49);
   assert.equal(parseMemory("nonsense", 17_179_869_184), null);
 });
 
@@ -97,12 +97,12 @@ test("the processors' load comes from iostat's last sample", () => {
 });
 
 test("storage counts what's free for every volume on the disk", () => {
-  const df =
+  const report =
     "Filesystem 1024-blocks Used Available Capacity iused ifree %iused Mounted on\n/dev/disk3s5 482746452 274339168 182826912 61% 3233962 1828269120 0% /System/Volumes/Data\n";
-  const s = parseStorage(df);
-  assert.equal(s.total, 482746452 * 1024);
-  assert.equal(s.used, (482746452 - 182826912) * 1024);
-  assert.equal(s.percent, 62);
+  const storage = parseStorage(report);
+  assert.equal(storage.total, 482746452 * 1024);
+  assert.equal(storage.used, (482746452 - 182826912) * 1024);
+  assert.equal(storage.percent, 62);
   assert.equal(parseStorage(""), null);
 });
 

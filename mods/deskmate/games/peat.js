@@ -6,8 +6,8 @@ import { div } from "gpui-kit";
 import { colors, button, onDeep } from "../kit.js";
 import { gameFrame } from "./frame.js";
 
-const W = 12;
-const H = 12;
+const COLUMNS = 12;
+const ROWS = 12;
 const PEAT = 20;
 const CELL = 24;
 
@@ -17,7 +17,7 @@ export default class Peat {
   }
 
   reset() {
-    this.cells = Array.from({ length: W * H }, () => ({
+    this.cells = Array.from({ length: COLUMNS * ROWS }, () => ({
       peat: false,
       open: false,
       dam: false,
@@ -29,98 +29,110 @@ export default class Peat {
 
   plant(safe) {
     const around = new Set(this.near(safe).concat(safe));
-    let n = 0;
-    while (n < PEAT) {
-      const i = Math.floor(Math.random() * W * H);
-      if (around.has(i) || this.cells[i].peat) continue;
-      this.cells[i].peat = true;
-      n++;
+    let placed = 0;
+    while (placed < PEAT) {
+      const index = Math.floor(Math.random() * COLUMNS * ROWS);
+      if (around.has(index) || this.cells[index].peat) continue;
+      this.cells[index].peat = true;
+      placed++;
     }
-    this.cells.forEach((c, i) => (c.smoke = this.near(i).filter((j) => this.cells[j].peat).length));
+    this.cells.forEach(
+      (cell, index) =>
+        (cell.smoke = this.near(index).filter((neighbor) => this.cells[neighbor].peat).length),
+    );
     this.started = true;
   }
 
-  near(i) {
-    const [x, y] = [i % W, Math.floor(i / W)];
+  near(index) {
+    const [x, y] = [index % COLUMNS, Math.floor(index / COLUMNS)];
     const out = [];
     for (let dy = -1; dy <= 1; dy++)
       for (let dx = -1; dx <= 1; dx++) {
         if (!dx && !dy) continue;
-        const [nx, ny] = [x + dx, y + dy];
-        if (nx >= 0 && ny >= 0 && nx < W && ny < H) out.push(ny * W + nx);
+        const [neighborX, neighborY] = [x + dx, y + dy];
+        if (neighborX >= 0 && neighborY >= 0 && neighborX < COLUMNS && neighborY < ROWS)
+          out.push(neighborY * COLUMNS + neighborX);
       }
     return out;
   }
 
-  dig(i) {
+  dig(index) {
     if (this.over) return;
-    const c = this.cells[i];
-    if (c.dam || c.open) return;
-    if (!this.started) this.plant(i);
-    if (c.peat) {
+    const cell = this.cells[index];
+    if (cell.dam || cell.open) return;
+    if (!this.started) this.plant(index);
+    if (cell.peat) {
       this.over = "lost";
-      this.cells.forEach((x) => x.peat && (x.open = true));
+      this.cells.forEach((cell) => cell.peat && (cell.open = true));
       return;
     }
-    const stack = [i];
+    const stack = [index];
     while (stack.length) {
-      const j = stack.pop();
-      const d = this.cells[j];
-      if (d.open || d.dam) continue;
-      d.open = true;
-      if (d.smoke === 0) stack.push(...this.near(j));
+      const next = stack.pop();
+      const neighbor = this.cells[next];
+      if (neighbor.open || neighbor.dam) continue;
+      neighbor.open = true;
+      if (neighbor.smoke === 0) stack.push(...this.near(next));
     }
-    if (this.cells.every((x) => x.peat || x.open)) this.over = "won";
+    if (this.cells.every((cell) => cell.peat || cell.open)) this.over = "won";
   }
 
   render(_cx) {
-    const t = colors();
+    const palette = colors();
     const smokeColor = [
-      t.ansi4,
-      t.ansi2,
-      t.ansi1,
-      t.ansi5,
-      t.ansi3,
-      t.ansi6,
-      t.foreground,
-      t.muted,
+      palette.ansi4,
+      palette.ansi2,
+      palette.ansi1,
+      palette.ansi5,
+      palette.ansi3,
+      palette.ansi6,
+      palette.foreground,
+      palette.muted,
     ];
-    const dams = this.cells.filter((c) => c.dam).length;
-    const cells = this.cells.map((c, i) => {
-      const el = div()
-        .id(`peat-${i}`)
+    const dams = this.cells.filter((cell) => cell.dam).length;
+    const cells = this.cells.map((cell, index) => {
+      const element = div()
+        .id(`peat-${index}`)
         .absolute()
-        .left((i % W) * CELL)
-        .top(Math.floor(i / W) * CELL)
+        .left((index % COLUMNS) * CELL)
+        .top(Math.floor(index / COLUMNS) * CELL)
         .w(CELL - 2)
         .h(CELL - 2)
         .flex()
         .items_center()
         .justify_center();
-      if (c.open && c.peat) return el.bg(t.blocked).text_color(onDeep()).child("▲");
-      if (c.open)
-        return el
-          .bg(t.canvas)
-          .text_color(smokeColor[c.smoke - 1] ?? t.muted)
-          .child(c.smoke ? String(c.smoke) : "");
+      if (cell.open && cell.peat)
+        return element.bg(palette.blocked).text_color(onDeep()).child("▲");
+      if (cell.open)
+        return element
+          .bg(palette.canvas)
+          .text_color(smokeColor[cell.smoke - 1] ?? palette.muted)
+          .child(cell.smoke ? String(cell.smoke) : "");
       // Unturned ground: moss, lit along its top edge.
-      return el
-        .bg(t.ansi2)
-        .opacity(c.dam ? 1 : 0.78)
+      return element
+        .bg(palette.ansi2)
+        .opacity(cell.dam ? 1 : 0.78)
         .border_t(2)
-        .border_color(t.ansi10)
+        .border_color(palette.ansi10)
         .cursor_pointer()
-        .hover((s) => s.opacity(1))
-        .on_click((_e, cx) => {
-          this.dig(i);
+        .hover((style) => style.opacity(1))
+        .on_click((_event, cx) => {
+          this.dig(index);
           cx.notify();
         })
-        .on_mouse_down("right", (_e, cx) => {
-          if (!this.over) c.dam = !c.dam;
+        .on_mouse_down("right", (_event, cx) => {
+          if (!this.over) cell.dam = !cell.dam;
           cx.notify();
         })
         .child(
-          c.dam ? div().w(12).h(6).bg(t.accent_foreground).border_t(2).border_color(t.accent) : "",
+          cell.dam
+            ? div()
+                .w(12)
+                .h(6)
+                .bg(palette.accent_foreground)
+                .border_t(2)
+                .border_color(palette.accent)
+            : "",
         );
     });
     const message =
@@ -139,8 +151,8 @@ export default class Peat {
       .child(
         div()
           .relative()
-          .w(W * CELL - 2)
-          .h(H * CELL - 2)
+          .w(COLUMNS * CELL - 2)
+          .h(ROWS * CELL - 2)
           .children(cells),
       )
       .child(
@@ -150,11 +162,17 @@ export default class Peat {
           .gap(8)
           .child(
             div()
-              .text_color(this.over === "lost" ? t.blocked : this.over === "won" ? t.done : t.muted)
+              .text_color(
+                this.over === "lost"
+                  ? palette.blocked
+                  : this.over === "won"
+                    ? palette.done
+                    : palette.muted,
+              )
               .child(message),
           )
-          .when(Boolean(this.over), (el) =>
-            el.child(button("peat-again", "Again", () => this.reset(), { primary: true })),
+          .when(Boolean(this.over), (element) =>
+            element.child(button("peat-again", "Again", () => this.reset(), { primary: true })),
           ),
       );
     return gameFrame("peat", `${PEAT - dams} left`, board);

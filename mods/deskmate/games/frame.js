@@ -11,16 +11,16 @@ export { GAMES };
 
 /** Wraps a game's content in its window. */
 export function gameFrame(name, status, content) {
-  const t = colors();
-  const p = props() ?? {};
+  const palette = colors();
+  const properties = props() ?? {};
   const title = div()
     .h(28)
     .flex()
     .items_center()
     .gap(8)
     .pl(8)
-    .bg(t.accent)
-    .text_color(t.accent_foreground)
+    .bg(palette.accent)
+    .text_color(palette.accent_foreground)
     .child(div().flex_1().child(GAMES[name].title))
     .child(div().child(status ?? ""))
     .child(
@@ -32,9 +32,9 @@ export function gameFrame(name, status, content) {
         .items_center()
         .justify_center()
         .cursor_pointer()
-        .hover((s) => s.bg(t.blocked).text_color(onDeep()))
-        .on_mouse_down("left", (_e, cx) => cx.stop_propagation())
-        .on_click(() => closeOverlay(p.overlay))
+        .hover((style) => style.bg(palette.blocked).text_color(onDeep()))
+        .on_mouse_down("left", (_event, cx) => cx.stop_propagation())
+        .on_click(() => closeOverlay(properties.overlay))
         .child("×"),
     );
   return root(div().size_full()).child(
@@ -45,7 +45,7 @@ export function gameFrame(name, status, content) {
         .flex_col()
         .child(title)
         .child(div().flex_1().min_h(0).relative().child(content)),
-      { bg: t.surface },
+      { background: palette.surface },
     ),
   );
 }

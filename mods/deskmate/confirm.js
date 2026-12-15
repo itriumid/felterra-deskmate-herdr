@@ -3,22 +3,22 @@
 
 import { div } from "gpui-kit";
 import { props, run, closeOverlay, setShared } from "herdr";
-import { colors, root, panel, button, tompelImage, BIG, CONFIRM_W } from "./kit.js";
+import { colors, root, panel, button, tompelImage, BIG, CONFIRM_WIDTH } from "./kit.js";
 
 export default class Confirm {
-  init(_p, cx) {
+  init(_properties, cx) {
     this.focus = cx.focus_handle();
   }
 
   render(cx) {
-    const t = colors();
-    const p = props() ?? {};
+    const palette = colors();
+    const properties = props() ?? {};
     const yes = () => {
-      closeOverlay(p.overlay);
-      run(p.command, p.args ?? {});
+      closeOverlay(properties.overlay);
+      run(properties.command, properties.args ?? {});
       setShared("deskmate.did", { pose: "swat", at: Date.now() });
     };
-    const no = () => closeOverlay(p.overlay);
+    const no = () => closeOverlay(properties.overlay);
     // The words wrap beside Tompel: min_w(0) lets the column shrink to the dialog's width
     // instead of growing to the length of its longest line and spilling past the edge.
     const body = div()
@@ -26,7 +26,7 @@ export default class Confirm {
       .w_full()
       .gap(12)
       .p(14)
-      .child(tompelImage(p.pose ?? "look-down", 76).flex_none())
+      .child(tompelImage(properties.pose ?? "look-down", 76).flex_none())
       .child(
         div()
           .flex()
@@ -39,13 +39,13 @@ export default class Confirm {
               .w_full()
               .text_size(BIG)
               .line_height("36px")
-              .child(p.title ?? "Sure?"),
+              .child(properties.title ?? "Sure?"),
           )
           .child(
             div()
               .w_full()
-              .text_color(t.muted)
-              .child(p.text ?? ""),
+              .text_color(palette.muted)
+              .child(properties.text ?? ""),
           )
           .child(
             div()
@@ -53,18 +53,18 @@ export default class Confirm {
               .gap(8)
               .justify_end()
               .child(button("confirm-no", "Keep it", no))
-              .child(button("confirm-yes", p.yes ?? "Do it", yes, { primary: true })),
+              .child(button("confirm-yes", properties.yes ?? "Do it", yes, { primary: true })),
           ),
       );
     return root(
       div()
         .id("confirm")
-        .w(CONFIRM_W)
+        .w(CONFIRM_WIDTH)
         .track_focus(this.focus)
-        .on_key_down((e) => {
-          if (e.keystroke === "enter") yes();
-          if (e.keystroke === "escape") no();
+        .on_key_down((event) => {
+          if (event.keystroke === "enter") yes();
+          if (event.keystroke === "escape") no();
         }),
-    ).child(panel(body, { bg: t.popover, fill: false }));
+    ).child(panel(body, { background: palette.popover, fill: false }));
   }
 }

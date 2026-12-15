@@ -18,55 +18,63 @@ export function perform(act) {
 }
 
 export default class Menu {
-  init(_p, cx) {
+  init(_properties, cx) {
     this.focus = cx.focus_handle();
     this.focus.focus();
     this.at = -1; // the row the keyboard is on
   }
 
   render(_cx) {
-    const t = colors();
-    const p = props() ?? {};
-    const items = p.items ?? [];
-    const choosable = items.map((it, i) => (it.sep || it.disabled ? -1 : i)).filter((i) => i >= 0);
-    const choose = (it) => {
-      if (!it || it.sep || it.disabled) return;
-      closeOverlay(p.overlay);
-      perform(it.act);
+    const palette = colors();
+    const properties = props() ?? {};
+    const items = properties.items ?? [];
+    const choosable = items
+      .map((item, index) => (item.separator || item.disabled ? -1 : index))
+      .filter((index) => index >= 0);
+    const choose = (item) => {
+      if (!item || item.separator || item.disabled) return;
+      closeOverlay(properties.overlay);
+      perform(item.act);
     };
-    const move = (by) => {
+    const move = (step) => {
       if (!choosable.length) return;
-      const k = choosable.indexOf(this.at);
+      const position = choosable.indexOf(this.at);
       this.at =
         choosable[
-          k < 0
-            ? by > 0
+          position < 0
+            ? step > 0
               ? 0
               : choosable.length - 1
-            : (k + by + choosable.length) % choosable.length
+            : (position + step + choosable.length) % choosable.length
         ];
     };
-    const w = Math.max(200, ...items.map((i) => Math.ceil(measure(i.label ?? "") + 32)));
-    const rows = items.map((it, i) =>
-      it.sep
-        ? div().h(2).my(3).mx(4).bg(t.border)
+    const width = Math.max(200, ...items.map((item) => Math.ceil(measure(item.label ?? "") + 32)));
+    const rows = items.map((item, index) =>
+      item.separator
+        ? div().h(2).my(3).mx(4).bg(palette.border)
         : div()
-            .id(`item-${i}`)
+            .id(`item-${index}`)
             .h(26)
             .px(10)
             .flex()
             .items_center()
             .cursor_pointer()
-            .when(Boolean(it.disabled), (el) => el.text_color(t.dim))
-            .when(i === this.at, (el) => el.bg(t.selected).border_l(3).border_color(t.ring))
-            .hover((s) => (it.disabled ? s : s.bg(t.accent).text_color(t.accent_foreground)))
-            .on_click(() => choose(it))
-            .child(it.label),
+            .when(Boolean(item.disabled), (element) => element.text_color(palette.dim))
+            .when(index === this.at, (element) =>
+              element.bg(palette.selected).border_l(3).border_color(palette.ring),
+            )
+            .hover((style) =>
+              item.disabled
+                ? style
+                : style.bg(palette.accent).text_color(palette.accent_foreground),
+            )
+            .on_click(() => choose(item))
+            .child(item.label),
     );
-    const keys = (e, cx) => {
-      if (e.keystroke === "down") move(1);
-      else if (e.keystroke === "up") move(-1);
-      else if (e.keystroke === "enter") return choose(items[this.at]);
+    const keys = (event, cx) => {
+      if (event.keystroke === "down") move(1);
+      else if (event.keystroke === "up") move(-1);
+      else if (event.keystroke === "enter") return choose(items[this.at]);
       else return;
       cx.stop_propagation();
       cx.notify();
@@ -74,9 +82,14 @@ export default class Menu {
     return root(
       div()
         .id("menu")
-        .w(w + 6)
+        .w(width + 6)
         .track_focus(this.focus)
         .on_key_down(keys),
-    ).child(panel(div().py(4).flex().flex_col().children(rows), { bg: t.popover, fill: false }));
+    ).child(
+      panel(div().py(4).flex().flex_col().children(rows), {
+        background: palette.popover,
+        fill: false,
+      }),
+    );
   }
 }

@@ -239,9 +239,9 @@ const KITE_TAIL = [
   ], 6),
 ];
 // From the kite's left point down to the hand that holds it, one cell a row.
-const KITE_STRING = Array.from({ length: 11 }, (_, i) => [
-  6 - Math.round(((i + 1) * 6) / 11),
-  i + 3,
+const KITE_STRING = Array.from({ length: 11 }, (_, index) => [
+  6 - Math.round(((index + 1) * 6) / 11),
+  index + 3,
 ]);
 // Upside down, its nose in the ground.
 // prettier-ignore
@@ -283,8 +283,8 @@ const SNAPPED = drawn([
 ], 11);
 // The wind: the kite bobs up and down and drifts sideways at different paces, so it never quite
 // repeats, and each cell of string moves as far as its share of the way up.
-const BOB = { by: 2, period: 1800 };
-const DRIFT = { by: -2, period: 2600 };
+const BOB = { offset: 2, period: 1800 };
+const DRIFT = { offset: -2, period: 2600 };
 
 /** Cells at their places in one color, in a box that fills its parent. */
 const cells = (list, color) =>
@@ -310,36 +310,36 @@ const cells = (list, color) =>
  * is all but instant, and the second's loop is the first's turned around. `low` further below
  * zero keeps the first frame up longer.
  */
-const turns = (a, b, period, animate, low = -20, high = 21) =>
+const turns = (first, second, period, animate, low = -20, high = 21) =>
   animate
     ? [
-        a.loop("opacity", { from: 1 - low, to: 1 - high, period, easing: "linear" }),
-        b.loop("opacity", { from: low, to: high, period, easing: "linear" }),
+        first.loop("opacity", { from: 1 - low, to: 1 - high, period, easing: "linear" }),
+        second.loop("opacity", { from: low, to: high, period, easing: "linear" }),
       ]
-    : [a];
+    : [first];
 
 /** A layer that swings `top` and `left` by `share` of the wind, or holds still. */
-const windy = (el, share, animate) =>
+const windy = (element, share, animate) =>
   animate
     ? div()
         .absolute()
         .top(0)
         .left(0)
         .size_full()
-        .loop("top", { from: 0, to: BOB.by * share, period: BOB.period })
+        .loop("top", { from: 0, to: BOB.offset * share, period: BOB.period })
         .child(
           div()
             .absolute()
             .top(0)
             .left(0)
             .size_full()
-            .loop("left", { from: 0, to: DRIFT.by * share, period: DRIFT.period })
-            .child(el),
+            .loop("left", { from: 0, to: DRIFT.offset * share, period: DRIFT.period })
+            .child(element),
         )
-    : el;
+    : element;
 
 /** The kite, flying when `online`, fallen when not, in `theme`'s colors. */
-function kite(online, theme, animate) {
+function kite(online, palette, animate) {
   const scene = div()
     .relative()
     .flex_none()
@@ -358,21 +358,21 @@ function kite(online, theme, animate) {
     );
   if (online) {
     const string = KITE_STRING.map(([x, y]) =>
-      windy(cells([[x, y]], theme.dim), (13 - y) / 11, animate),
+      windy(cells([[x, y]], palette.dim), (13 - y) / 11, animate),
     );
     const flying = body
-      .child(cells(KITE, theme.muted))
+      .child(cells(KITE, palette.muted))
       .children(
-        turns(cells(KITE_TAIL[0], theme.muted), cells(KITE_TAIL[1], theme.muted), 520, animate),
+        turns(cells(KITE_TAIL[0], palette.muted), cells(KITE_TAIL[1], palette.muted), 520, animate),
       );
     return scene.children(string).child(windy(flying, 1, animate));
   }
   // Lifted a cell for a moment now and then by a gust; on the ground the rest of the time.
   const lying = turns(
-    cells(FALLEN, theme.blocked),
+    cells(FALLEN, palette.blocked),
     cells(
       FALLEN.map(([x, y]) => [x, y - 1]),
-      theme.blocked,
+      palette.blocked,
     ),
     2600,
     animate,
@@ -380,34 +380,34 @@ function kite(online, theme, animate) {
     1,
   );
   const tail = turns(
-    cells(FALLEN_TAIL[0], theme.blocked),
-    cells(FALLEN_TAIL[1], theme.blocked),
+    cells(FALLEN_TAIL[0], palette.blocked),
+    cells(FALLEN_TAIL[1], palette.blocked),
     640,
     animate,
   );
-  return scene.child(cells(SNAPPED, theme.dim)).child(body.children(tail).children(lying));
+  return scene.child(cells(SNAPPED, palette.dim)).child(body.children(tail).children(lying));
 }
 
 /** Switches light and dark by setting `appearance` in Herdr's settings.json. */
 export async function toggleAppearance() {
   const path = `${appHome()}/settings.json`;
   const text = await readTextFile(path);
-  const s = text ? JSON.parse(text) : {};
-  s.appearance = settings()?.dark ? "light" : "dark";
-  await writeTextFile(path, JSON.stringify(s, null, 2) + "\n", text);
+  const saved = text ? JSON.parse(text) : {};
+  saved.appearance = settings()?.dark ? "light" : "dark";
+  await writeTextFile(path, JSON.stringify(saved, null, 2) + "\n", text);
 }
 
 /** Lets the appearance follow the system again. */
 export async function followSystem() {
   const path = `${appHome()}/settings.json`;
   const text = await readTextFile(path);
-  const s = text ? JSON.parse(text) : {};
-  delete s.appearance;
-  await writeTextFile(path, JSON.stringify(s, null, 2) + "\n", text);
+  const saved = text ? JSON.parse(text) : {};
+  delete saved.appearance;
+  await writeTextFile(path, JSON.stringify(saved, null, 2) + "\n", text);
 }
 
 export default class TopBar {
-  init(_p, cx) {
+  init(_properties, cx) {
     this.now = new Date();
     this.readings = {}; // meter → its last reading
     this.next = {}; // meter → when to read it again
@@ -419,11 +419,11 @@ export default class TopBar {
     if (appWindow()?.platform === "macos") cx.timer.every(250, (cx) => this.readMeters(cx));
     cx.timer.every(5_000, (cx) => {
       const now = new Date();
-      const f = timer();
-      if (f?.ends && Date.now() >= f.ends) {
-        setShared("deskmate.timer", { done: Date.now(), minutes: f.minutes });
+      const focus = timer();
+      if (focus?.ends && Date.now() >= focus.ends) {
+        setShared("deskmate.timer", { done: Date.now(), minutes: focus.minutes });
       }
-      if (now.getMinutes() !== this.now.getMinutes() || f?.ends) {
+      if (now.getMinutes() !== this.now.getMinutes() || focus?.ends) {
         this.now = now;
         cx.notify();
       }
@@ -433,28 +433,28 @@ export default class TopBar {
   /** Reads the meters that are switched on and due, while the window is on screen. */
   readMeters(cx) {
     if (appWindow()?.visible === false) return;
-    const o = options();
+    const preferences = options();
     const now = Date.now();
-    for (const [k, m] of Object.entries(METERS)) {
-      if (!o[m.option]) {
-        if (k === "network") delete this.kept.network; // its totals start again when back on
-        if (this.readings[k] !== undefined) {
-          delete this.readings[k];
-          this.next[k] = 0;
+    for (const [name, definition] of Object.entries(METERS)) {
+      if (!preferences[definition.option]) {
+        if (name === "network") delete this.kept.network; // its totals start again when back on
+        if (this.readings[name] !== undefined) {
+          delete this.readings[name];
+          this.next[name] = 0;
           cx.notify();
         }
         continue;
       }
-      if (this.busy[k] || now < (this.next[k] ?? 0)) continue;
-      this.busy[k] = true;
-      this.next[k] = now + (m.fast ? Number(o.refresh) * 1000 : SLOW);
+      if (this.busy[name] || now < (this.next[name] ?? 0)) continue;
+      this.busy[name] = true;
+      this.next[name] = now + (definition.fast ? Number(preferences.refresh) * 1000 : SLOW);
       cx.spawn(async (cx) => {
         try {
-          this.readings[k] = await m.read(this.kept);
+          this.readings[name] = await definition.read(this.kept);
         } catch {
-          this.readings[k] = null; // the tool is missing or failed: the meter stays hidden
+          this.readings[name] = null; // the tool is missing or failed: the meter stays hidden
         }
-        this.busy[k] = false;
+        this.busy[name] = false;
         cx.notify();
       });
     }
@@ -462,7 +462,7 @@ export default class TopBar {
 
   /** One meter: its label and number, with a small pixel bar between them if the person wants. */
   meter(name, reading, bars) {
-    const theme = colors();
+    const palette = colors();
     const definition = METERS[name];
     const warn = strained(name, reading);
     if (name === "network") return this.networkMeter(reading, warn);
@@ -473,13 +473,13 @@ export default class TopBar {
       .w(30)
       .h(10)
       .border(2)
-      .border_color(theme.muted)
+      .border_color(palette.muted)
       .child(
         div()
           .id(`meter-${name}-fill`)
           .h_full()
           .w(Math.round((26 * reading.percent) / 100))
-          .bg(warn ? theme.blocked : theme.accent)
+          .bg(warn ? palette.blocked : palette.accent)
           // Slides to each new reading instead of jumping; a charging battery pulses slowly.
           .when(animate, (element) =>
             element.transition("width", { duration: 400, easing: "ease-out" }),
@@ -497,11 +497,11 @@ export default class TopBar {
       .gap(5)
       .flex_none()
       .tooltip(definition.tip(reading))
-      .child(div().text_color(theme.muted).child(label))
-      .when(bars, (el) => el.child(bar))
+      .child(div().text_color(palette.muted).child(label))
+      .when(bars, (element) => element.child(bar))
       .child(
         div()
-          .text_color(warn ? theme.blocked : theme.foreground)
+          .text_color(warn ? palette.blocked : palette.foreground)
           // A mark as well as the rose, so a warning doesn't rest on color alone.
           .child(warn ? `!${reading.percent}%` : `${reading.percent}%`),
       );
@@ -512,7 +512,7 @@ export default class TopBar {
    * fallen kite, in rose, when offline.
    */
   networkMeter(reading, warn) {
-    const theme = colors();
+    const palette = colors();
     const element = div()
       .id("meter-network")
       .h_full()
@@ -529,17 +529,17 @@ export default class TopBar {
       return element
         .role("image")
         .accessibility_label(warn ? "Offline" : `Online through ${reading.networkInterface}`)
-        .child(kite(!warn, theme, animate));
+        .child(kite(!warn, palette, animate));
     }
     return element
-      .child(div().text_color(theme.muted).child("Down"))
+      .child(div().text_color(palette.muted).child("Down"))
       .child(speedSlot(reading.down))
-      .child(div().text_color(theme.muted).child("Up"))
+      .child(div().text_color(palette.muted).child("Up"))
       .child(speedSlot(reading.up));
   }
 
-  item(id, el, onClick, tip) {
-    const t = colors();
+  item(id, content, onClick, tip) {
+    const palette = colors();
     return div()
       .id(id)
       .h_full()
@@ -548,14 +548,14 @@ export default class TopBar {
       .items_center()
       .gap(5)
       .cursor_pointer()
-      .hover((s) => s.bg(t.hover))
-      .on_mouse_down("left", (_e, cx) => cx.stop_propagation())
-      .on_click((e, cx) => {
-        onClick(e, cx);
+      .hover((style) => style.bg(palette.hover))
+      .on_mouse_down("left", (_event, cx) => cx.stop_propagation())
+      .on_click((event, cx) => {
+        onClick(event, cx);
         cx.notify();
       })
-      .when(Boolean(tip), (x) => x.tooltip(tip))
-      .children(Array.isArray(el) ? el : [el]);
+      .when(Boolean(tip), (element) => element.tooltip(tip))
+      .children(Array.isArray(content) ? content : [content]);
   }
 
   /**
@@ -563,7 +563,7 @@ export default class TopBar {
    * stopped from Tompel's menu (right-click him), so it shows nothing until then.
    */
   focusItem() {
-    const theme = colors();
+    const palette = colors();
     const focus = timer();
     if (!focus) return null;
     const left = focus.ends ? Math.max(0, Math.ceil((focus.ends - Date.now()) / 60_000)) : 0;
@@ -587,7 +587,7 @@ export default class TopBar {
             ? div()
                 .w(6)
                 .h(6)
-                .bg(theme.accent)
+                .bg(palette.accent)
                 .when(options().animations, (element) =>
                   element.loop("opacity", { from: 0.35, to: 1, period: 2400 }),
                 )
@@ -598,49 +598,49 @@ export default class TopBar {
   }
 
   render(_cx) {
-    const t = colors();
+    const palette = colors();
     const list = agents();
-    const count = (s) => list.filter((a) => a.status === s).length;
-    const shown = spaces().find((s) => s.active);
-    const tab = shown?.tabs.find((x) => x.active);
+    const count = (status) => list.filter((agent) => agent.status === status).length;
+    const shown = spaces().find((space) => space.active);
+    const tab = shown?.tabs.find((candidate) => candidate.active);
     const next = (status) => {
       // The one after the focused agent, wrapping around, so each click moves on.
-      const matching = list.filter((x) => x.status === status);
-      const at = matching.findIndex((x) => x.focused);
-      const a = matching[(at + 1) % matching.length];
-      if (a) run("agent.focus", { terminal: a.address });
+      const matching = list.filter((agent) => agent.status === status);
+      const at = matching.findIndex((agent) => agent.focused);
+      const next = matching[(at + 1) % matching.length];
+      if (next) run("agent.focus", { terminal: next.address });
     };
     const board = [
       ["working", count("working"), "working"],
       ["blocked", count("blocked"), "need you"],
       ["done", count("done"), "done"],
     ]
-      .filter(([, n]) => n > 0)
-      .map(([s, n, word]) =>
+      .filter(([, count]) => count > 0)
+      .map(([status, count, word]) =>
         this.item(
-          `board-${s}`,
-          [statusDot(s), div().child(`${n} ${word}`)],
-          () => next(s),
-          `Go to the next one that's ${s === "blocked" ? "waiting" : s}`,
+          `board-${status}`,
+          [statusDot(status), div().child(`${count} ${word}`)],
+          () => next(status),
+          `Go to the next one that's ${status === "blocked" ? "waiting" : status}`,
         ),
       );
     const dark = Boolean(settings()?.dark);
     const fullscreen = Boolean(appWindow()?.fullscreen);
-    const o = options();
+    const preferences = options();
     const time = clock(this.now);
     const date = day(this.now);
     const meters = Object.keys(METERS)
-      .filter((k) => o[METERS[k].option] && this.readings[k])
-      .map((k) => this.meter(k, this.readings[k], o.meters === "bars"));
+      .filter((name) => preferences[METERS[name].option] && this.readings[name])
+      .map((name) => this.meter(name, this.readings[name], preferences.meters === "bars"));
     return root(
       div()
         .id("topbar")
         .size_full()
         .flex()
         .items_center()
-        .bg(t.chrome)
+        .bg(palette.chrome)
         .border_b(2)
-        .border_color(t.border),
+        .border_color(palette.border),
     )
       .child(
         div()
@@ -648,43 +648,46 @@ export default class TopBar {
           .w(fullscreen ? 4 : LIGHTS),
       )
       .child(
-        this.item("menu", [div().text_color(t.accent).child("•"), div().child("Deskmate")], () =>
-          openOverlay({
-            mod: "deskmate",
-            kind: "popup",
-            at: "pointer",
-            frame: "none",
-            props: {
-              role: "menu",
-              items: [
-                { label: "New space…", act: { run: ["space.new", {}] } },
-                { label: "New tab", act: { run: ["tab.new", {}] } },
-                { sep: true },
-                ...gameItems(),
-                { sep: true },
-                {
-                  label: "Tompel's notes",
-                  act: {
-                    overlay: {
-                      mod: "deskmate",
-                      props: { role: "notes" },
-                      kind: "window",
-                      key: "deskmate-notes",
-                      width: 460,
-                      height: 380,
+        this.item(
+          "menu",
+          [div().text_color(palette.accent).child("•"), div().child("Deskmate")],
+          () =>
+            openOverlay({
+              mod: "deskmate",
+              kind: "popup",
+              at: "pointer",
+              frame: "none",
+              props: {
+                role: "menu",
+                items: [
+                  { label: "New space…", act: { run: ["space.new", {}] } },
+                  { label: "New tab", act: { run: ["tab.new", {}] } },
+                  { separator: true },
+                  ...gameItems(),
+                  { separator: true },
+                  {
+                    label: "Tompel's notes",
+                    act: {
+                      overlay: {
+                        mod: "deskmate",
+                        props: { role: "notes" },
+                        kind: "window",
+                        key: "deskmate-notes",
+                        width: 460,
+                        height: 380,
+                      },
                     },
                   },
-                },
-                {
-                  label: quiet() ? "Wake Tompel up" : "Do not disturb",
-                  act: { shared: ["deskmate.quiet", !quiet()] },
-                },
-                { sep: true },
-                { label: "Settings…", act: { run: ["app.settings", { section: "look" }] } },
-                { label: "Other layouts", act: { run: ["layout.switch", {}] } },
-              ],
-            },
-          }),
+                  {
+                    label: quiet() ? "Wake Tompel up" : "Do not disturb",
+                    act: { shared: ["deskmate.quiet", !quiet()] },
+                  },
+                  { separator: true },
+                  { label: "Settings…", act: { run: ["app.settings", { section: "look" }] } },
+                  { label: "Other layouts", act: { run: ["layout.switch", {}] } },
+                ],
+              },
+            }),
         ),
       )
       .child(
@@ -693,41 +696,45 @@ export default class TopBar {
           .min_w(0)
           .truncate()
           .px(8)
-          .text_color(t.muted)
+          .text_color(palette.muted)
           .child(
-            o.show_place && shown
+            preferences.show_place && shown
               ? `${shown.name}${tab ? ` › ${tabLabel(tab, panes(), home())}` : ""}`
               : "",
           ),
       )
-      .when(o.show_agents, (el) => el.children(board))
-      .when(o.show_focus && Boolean(timer()), (element) => element.child(this.focusItem()))
-      .when(quiet(), (el) =>
-        el.child(
+      .when(preferences.show_agents, (element) => element.children(board))
+      .when(preferences.show_focus && Boolean(timer()), (element) =>
+        element.child(this.focusItem()),
+      )
+      .when(quiet(), (element) =>
+        element.child(
           this.item(
             "quiet",
-            div().text_color(t.muted).child("Do not disturb"),
+            div().text_color(palette.muted).child("Do not disturb"),
             () => setQuiet(false),
             "Tompel is curled up. Click to wake him.",
           ),
         ),
       )
       .children(meters)
-      .when(o.show_appearance, (el) =>
-        el.child(
+      .when(preferences.show_appearance, (element) =>
+        element.child(
           this.item(
             "appearance",
             div().child(dark ? "Dark" : "Light"),
             () => toggleAppearance(),
             "Switch light and dark (right-click: follow the system again)",
-          ).on_mouse_down("right", (_e, cx) => {
+          ).on_mouse_down("right", (_event, cx) => {
             cx.stop_propagation();
             followSystem();
           }),
         ),
       )
-      .when(o.show_date, (el) => el.child(div().flex_none().px(8).text_color(t.muted).child(date)))
-      .when(o.show_time, (el) => el.child(div().flex_none().px(8).child(time)))
+      .when(preferences.show_date, (element) =>
+        element.child(div().flex_none().px(8).text_color(palette.muted).child(date)),
+      )
+      .when(preferences.show_time, (element) => element.child(div().flex_none().px(8).child(time)))
       .child(div().flex_none().w(4));
   }
 }

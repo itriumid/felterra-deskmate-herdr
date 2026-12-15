@@ -5,23 +5,24 @@
 
 const DAYS = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
 const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
-const two = (n) => String(n).padStart(2, "0");
+const two = (number) => String(number).padStart(2, "0");
 
 /**
  * "1:34 PM" (hours "12") or "13:34" (hours "24"). Herdr's runtime ignores toLocaleTimeString's
  * options, so it's spelled out here.
  */
-export function formatClock(d, hours = "12") {
-  if (hours === "24") return `${two(d.getHours())}:${two(d.getMinutes())}`;
-  const h = d.getHours() % 12 || 12;
-  return `${h}:${two(d.getMinutes())} ${d.getHours() < 12 ? "AM" : "PM"}`;
+export function formatClock(date, hours = "12") {
+  if (hours === "24") return `${two(date.getHours())}:${two(date.getMinutes())}`;
+  const hour = date.getHours() % 12 || 12;
+  return `${hour}:${two(date.getMinutes())} ${date.getHours() < 12 ? "AM" : "PM"}`;
 }
 
 /** "Sat 12 Dec" (style "weekday"), "12 Dec" ("short") or "2026-12-12" ("iso"). */
-export function formatDate(d, style = "weekday") {
-  if (style === "iso") return `${d.getFullYear()}-${two(d.getMonth() + 1)}-${two(d.getDate())}`;
-  const short = `${d.getDate()} ${MONTHS[d.getMonth()]}`;
-  return style === "short" ? short : `${DAYS[d.getDay()]} ${short}`;
+export function formatDate(date, style = "weekday") {
+  if (style === "iso")
+    return `${date.getFullYear()}-${two(date.getMonth() + 1)}-${two(date.getDate())}`;
+  const short = `${date.getDate()} ${MONTHS[date.getMonth()]}`;
+  return style === "short" ? short : `${DAYS[date.getDay()]} ${short}`;
 }
 
 /** Whole percent of `part` in `whole`, from 0 to 100. */
@@ -29,8 +30,8 @@ const percent = (part, whole) => Math.max(0, Math.min(100, Math.round((part / wh
 
 /** "9.8 GB", "212 GB": one decimal under 10. */
 export function size(bytes) {
-  const gb = bytes / 1e9;
-  return `${gb < 10 ? gb.toFixed(1) : Math.round(gb)} GB`;
+  const gigabytes = bytes / 1e9;
+  return `${gigabytes < 10 ? gigabytes.toFixed(1) : Math.round(gigabytes)} GB`;
 }
 
 /**
@@ -38,14 +39,14 @@ export function size(bytes) {
  * desktop Mac). `left` is pmset's "5:39" estimate, or null while it's still working it out.
  */
 export function parseBattery(text) {
-  const m = /(\d+)%;\s*([^;]+);\s*(?:(\d+:\d+) remaining|\(no estimate\))?/.exec(text ?? "");
-  if (!m) return null;
-  const state = m[2].trim();
+  const match = /(\d+)%;\s*([^;]+);\s*(?:(\d+:\d+) remaining|\(no estimate\))?/.exec(text ?? "");
+  if (!match) return null;
+  const state = match[2].trim();
   return {
-    percent: Number(m[1]),
+    percent: Number(match[1]),
     charging: state === "charging",
     plugged: /'AC Power'/.test(text) || state === "charged" || state === "finishing charge",
-    left: m[3] && m[3] !== "0:00" ? m[3] : null,
+    left: match[3] && match[3] !== "0:00" ? match[3] : null,
   };
 }
 
@@ -212,7 +213,7 @@ export function amount(bytes) {
  */
 export function parseStorage(text) {
   const row = (text ?? "").trim().split("\n").at(-1)?.split(/\s+/) ?? [];
-  const [total, , free] = row.slice(1, 4).map((n) => Number(n) * 1024);
+  const [total, , free] = row.slice(1, 4).map((kilobytes) => Number(kilobytes) * 1024);
   if (!total || Number.isNaN(free)) return null;
   return { percent: percent(total - free, total), used: total - free, total };
 }

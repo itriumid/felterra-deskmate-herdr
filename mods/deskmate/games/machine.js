@@ -14,37 +14,40 @@ import { checking } from "herdr";
 import { colors, button, BIG, onDeep, accentLine } from "../kit.js";
 import { gameFrame } from "./frame.js";
 
-const W = 340;
-const H = 520;
-const R = 7;
+const WIDTH = 340;
+const HEIGHT = 520;
+const RADIUS = 7;
 const GRAVITY = 0.0011;
 const STEP = 4; // physics substeps per frame
 const FLIP = { length: 58, rest: 0.5, up: -0.45, speed: 0.018 };
 const LEFT = { x: 104, y: 462 };
 const RIGHT = { x: 236, y: 462 };
 const BUMPERS = [
-  { x: 170, y: 190, r: 30, name: "the Great Tiger", score: 250, kind: "tiger" },
-  { x: 92, y: 270, r: 18, name: "lantern", score: 100, kind: "lantern" },
-  { x: 248, y: 270, r: 18, name: "lantern", score: 100, kind: "lantern" },
+  { x: 170, y: 190, radius: 30, name: "the Great Tiger", score: 250, kind: "tiger" },
+  { x: 92, y: 270, radius: 18, name: "lantern", score: 100, kind: "lantern" },
+  { x: 248, y: 270, radius: 18, name: "lantern", score: 100, kind: "lantern" },
 ];
 // Fixed walls as segments: the slopes that lead to the flippers, and the top corners.
 const WALLS = [
   [0, 380, LEFT.x - 4, LEFT.y - 8],
-  [W, 380, RIGHT.x + 4, RIGHT.y - 8],
+  [WIDTH, 380, RIGHT.x + 4, RIGHT.y - 8],
   [0, 60, 60, 0],
-  [W, 60, W - 60, 0],
+  [WIDTH, 60, WIDTH - 60, 0],
 ];
-const SHRINE = { x: 170, y: 52, w: 60, h: 14 };
+const SHRINE = { x: 170, y: 52, width: 60, height: 14 };
 const NAME = "TOMPEL";
 
-function closest(px, py, ax, ay, bx, by) {
-  const [dx, dy] = [bx - ax, by - ay];
-  const k = Math.max(0, Math.min(1, ((px - ax) * dx + (py - ay) * dy) / (dx * dx + dy * dy)));
-  return [ax + k * dx, ay + k * dy];
+function closest(pointX, pointY, startX, startY, endX, endY) {
+  const [dx, dy] = [endX - startX, endY - startY];
+  const share = Math.max(
+    0,
+    Math.min(1, ((pointX - startX) * dx + (pointY - startY) * dy) / (dx * dx + dy * dy)),
+  );
+  return [startX + share * dx, startY + share * dy];
 }
 
 export default class Machine {
-  init(_p, cx) {
+  init(_properties, cx) {
     this.focus = cx.focus_handle();
     this.best = 0;
     this.newGame();
@@ -69,8 +72,8 @@ export default class Machine {
     this.ball = {
       x: 170 + (Math.random() * 60 - 30),
       y: 90,
-      vx: Math.random() * 0.2 - 0.1,
-      vy: 0.05,
+      velocityX: Math.random() * 0.2 - 0.1,
+      velocityY: 0.05,
     };
     this.last = Date.now();
     this.focus.focus();
@@ -80,92 +83,101 @@ export default class Machine {
   }
 
   flipper(side) {
-    const p = side === "left" ? LEFT : RIGHT;
-    const a = side === "left" ? this.left : this.right;
-    const dir = side === "left" ? 1 : -1;
-    return [p.x, p.y, p.x + dir * Math.cos(a) * FLIP.length, p.y + Math.sin(a) * FLIP.length];
+    const pivot = side === "left" ? LEFT : RIGHT;
+    const angle = side === "left" ? this.left : this.right;
+    const direction = side === "left" ? 1 : -1;
+    return [
+      pivot.x,
+      pivot.y,
+      pivot.x + direction * Math.cos(angle) * FLIP.length,
+      pivot.y + Math.sin(angle) * FLIP.length,
+    ];
   }
 
-  bounce(b, nx, ny, e, kick = 0) {
-    const dot = b.vx * nx + b.vy * ny;
+  bounce(ball, normalX, normalY, elasticity, kick = 0) {
+    const dot = ball.velocityX * normalX + ball.velocityY * normalY;
     if (dot < 0) {
-      b.vx -= (1 + e) * dot * nx;
-      b.vy -= (1 + e) * dot * ny;
+      ball.velocityX -= (1 + elasticity) * dot * normalX;
+      ball.velocityY -= (1 + elasticity) * dot * normalY;
     }
-    b.vx += nx * kick;
-    b.vy += ny * kick;
+    ball.velocityX += normalX * kick;
+    ball.velocityY += normalY * kick;
   }
 
-  collideSegment(b, seg, e, kick = 0) {
-    const [cx, cy] = closest(b.x, b.y, ...seg);
-    const [dx, dy] = [b.x - cx, b.y - cy];
-    const d = Math.hypot(dx, dy);
-    if (d >= R || d === 0) return false;
-    const [nx, ny] = [dx / d, dy / d];
-    b.x = cx + nx * R;
-    b.y = cy + ny * R;
-    this.bounce(b, nx, ny, e, kick);
+  collideSegment(ball, segment, elasticity, kick = 0) {
+    const [nearestX, nearestY] = closest(ball.x, ball.y, ...segment);
+    const [dx, dy] = [ball.x - nearestX, ball.y - nearestY];
+    const distance = Math.hypot(dx, dy);
+    if (distance >= RADIUS || distance === 0) return false;
+    const [normalX, normalY] = [dx / distance, dy / distance];
+    ball.x = nearestX + normalX * RADIUS;
+    ball.y = nearestY + normalY * RADIUS;
+    this.bounce(ball, normalX, normalY, elasticity, kick);
     return true;
   }
 
   frame(cx) {
     if (this.state !== "playing" || !this.ball) return;
     const now = Date.now();
-    const dt = Math.min(32, now - this.last) / STEP;
+    const timeStep = Math.min(32, now - this.last) / STEP;
     this.last = now;
-    for (let s = 0; s < STEP; s++) this.physics(dt);
+    for (let substep = 0; substep < STEP; substep++) this.physics(timeStep);
     if (this.flash && now > this.flash.until) this.flash = null;
     cx.notify();
   }
 
-  physics(dt) {
-    const b = this.ball;
-    if (!b) return;
+  physics(timeStep) {
+    const ball = this.ball;
+    if (!ball) return;
     // Flippers swing toward where the keys hold them; moving up, they kick.
     const swing = (now, held) =>
-      held ? Math.max(FLIP.up, now - FLIP.speed * dt) : Math.min(FLIP.rest, now + FLIP.speed * dt);
+      held
+        ? Math.max(FLIP.up, now - FLIP.speed * timeStep)
+        : Math.min(FLIP.rest, now + FLIP.speed * timeStep);
     const [wasL, wasR] = [this.left, this.right];
     this.left = swing(this.left, this.held.left);
     this.right = swing(this.right, this.held.right);
-    b.vy += GRAVITY * dt;
-    b.x += b.vx * dt;
-    b.y += b.vy * dt;
-    const speed = Math.hypot(b.vx, b.vy);
+    ball.velocityY += GRAVITY * timeStep;
+    ball.x += ball.velocityX * timeStep;
+    ball.y += ball.velocityY * timeStep;
+    const speed = Math.hypot(ball.velocityX, ball.velocityY);
     if (speed > 1.1) {
-      b.vx *= 1.1 / speed;
-      b.vy *= 1.1 / speed;
+      ball.velocityX *= 1.1 / speed;
+      ball.velocityY *= 1.1 / speed;
     }
     // Side walls and top.
-    if (b.x < R) {
-      b.x = R;
-      b.vx = Math.abs(b.vx) * 0.8;
+    if (ball.x < RADIUS) {
+      ball.x = RADIUS;
+      ball.velocityX = Math.abs(ball.velocityX) * 0.8;
     }
-    if (b.x > W - R) {
-      b.x = W - R;
-      b.vx = -Math.abs(b.vx) * 0.8;
+    if (ball.x > WIDTH - RADIUS) {
+      ball.x = WIDTH - RADIUS;
+      ball.velocityX = -Math.abs(ball.velocityX) * 0.8;
     }
-    if (b.y < R) {
-      b.y = R;
-      b.vy = Math.abs(b.vy) * 0.8;
+    if (ball.y < RADIUS) {
+      ball.y = RADIUS;
+      ball.velocityY = Math.abs(ball.velocityY) * 0.8;
     }
-    for (const seg of WALLS) this.collideSegment(b, seg, 0.5);
-    this.collideSegment(b, this.flipper("left"), 0.4, this.left < wasL ? 0.55 : 0);
-    this.collideSegment(b, this.flipper("right"), 0.4, this.right < wasR ? 0.55 : 0);
+    for (const segment of WALLS) this.collideSegment(ball, segment, 0.5);
+    this.collideSegment(ball, this.flipper("left"), 0.4, this.left < wasL ? 0.55 : 0);
+    this.collideSegment(ball, this.flipper("right"), 0.4, this.right < wasR ? 0.55 : 0);
     for (const bump of BUMPERS) {
-      const [dx, dy] = [b.x - bump.x, b.y - bump.y];
-      const d = Math.hypot(dx, dy);
-      if (d < bump.r + R && d > 0) {
-        const [nx, ny] = [dx / d, dy / d];
-        b.x = bump.x + nx * (bump.r + R);
-        b.y = bump.y + ny * (bump.r + R);
-        this.bounce(b, nx, ny, 0.9, 0.18);
+      const [dx, dy] = [ball.x - bump.x, ball.y - bump.y];
+      const distance = Math.hypot(dx, dy);
+      if (distance < bump.radius + RADIUS && distance > 0) {
+        const [normalX, normalY] = [dx / distance, dy / distance];
+        ball.x = bump.x + normalX * (bump.radius + RADIUS);
+        ball.y = bump.y + normalY * (bump.radius + RADIUS);
+        this.bounce(ball, normalX, normalY, 0.9, 0.18);
         this.score += bump.score;
         this.flash = { kind: bump.kind, x: bump.x, until: Date.now() + 160 };
       }
     }
     // The shrine: a letter of his name each time the ball rises into it.
     const inShrine =
-      Math.abs(b.x - SHRINE.x) < SHRINE.w / 2 && b.y < SHRINE.y + SHRINE.h && b.vy < 0;
+      Math.abs(ball.x - SHRINE.x) < SHRINE.width / 2 &&
+      ball.y < SHRINE.y + SHRINE.height &&
+      ball.velocityY < 0;
     if (inShrine && !this.wasInShrine) {
       this.letters++;
       this.score += 50;
@@ -177,7 +189,7 @@ export default class Machine {
     }
     this.wasInShrine = inShrine;
     // The drain.
-    if (b.y > H + R) {
+    if (ball.y > HEIGHT + RADIUS) {
       this.ball = null;
       this.balls--;
       this.task?.cancel?.();
@@ -189,12 +201,15 @@ export default class Machine {
   }
 
   /** A slanted piece as a row of small squares. */
-  pixels(seg, size, color, id) {
-    const [ax, ay, bx, by] = seg;
-    const n = Math.max(2, Math.ceil(Math.hypot(bx - ax, by - ay) / (size - 1)));
+  pixels(segment, size, color, id) {
+    const [startX, startY, endX, endY] = segment;
+    const steps = Math.max(2, Math.ceil(Math.hypot(endX - startX, endY - startY) / (size - 1)));
     const out = [];
-    for (let i = 0; i <= n; i++) {
-      const [x, y] = [ax + ((bx - ax) * i) / n, ay + ((by - ay) * i) / n];
+    for (let step = 0; step <= steps; step++) {
+      const [x, y] = [
+        startX + ((endX - startX) * step) / steps,
+        startY + ((endY - startY) * step) / steps,
+      ];
       out.push(
         div()
           .absolute()
@@ -203,64 +218,66 @@ export default class Machine {
           .w(size)
           .h(size)
           .bg(color)
-          .id(`${id}-${i}`),
+          .id(`${id}-${step}`),
       );
     }
     return out;
   }
 
   render(_cx) {
-    const t = colors();
+    const palette = colors();
     const lit = (kind) => this.flash?.kind === kind;
-    const press = (side, down) => (_e, cx) => {
+    const press = (side, down) => (_event, cx) => {
       this.held[side] = down;
       cx.notify();
     };
-    const key = (down) => (e, cx) => {
-      const k = e.keystroke;
-      if (["z", "left", "shift"].includes(k)) this.held.left = down;
-      if (["/", "right"].includes(k)) this.held.right = down;
-      if (down && (k === "space" || k === "enter")) this.launch(cx);
+    const key = (down) => (event, cx) => {
+      const keystroke = event.keystroke;
+      if (["z", "left", "shift"].includes(keystroke)) this.held.left = down;
+      if (["/", "right"].includes(keystroke)) this.held.right = down;
+      if (down && (keystroke === "space" || keystroke === "enter")) this.launch(cx);
       cx.notify();
     };
-    const bumpers = BUMPERS.map((b, i) =>
+    const bumpers = BUMPERS.map((bumper, index) =>
       div()
-        .id(`bumper-${i}`)
+        .id(`bumper-${index}`)
         .absolute()
-        .left(b.x - b.r)
-        .top(b.y - b.r)
-        .w(b.r * 2)
-        .h(b.r * 2)
-        .rounded(b.r)
+        .left(bumper.x - bumper.radius)
+        .top(bumper.y - bumper.radius)
+        .w(bumper.radius * 2)
+        .h(bumper.radius * 2)
+        .rounded(bumper.radius)
         .border(3)
         .border_color(
-          lit(b.kind) && Math.abs((this.flash?.x ?? -1) - b.x) < 1 ? t.foreground : accentLine(),
+          lit(bumper.kind) && Math.abs((this.flash?.x ?? -1) - bumper.x) < 1
+            ? palette.foreground
+            : accentLine(),
         )
-        .bg(b.kind === "tiger" ? t.ansi3 : t.ansi1)
+        .bg(bumper.kind === "tiger" ? palette.ansi3 : palette.ansi1)
         .flex()
         .items_center()
         .justify_center()
         .text_color(onDeep())
-        .tooltip(b.name)
-        .child(b.kind === "tiger" ? "o_O" : ""),
+        .tooltip(bumper.name)
+        .child(bumper.kind === "tiger" ? "o_O" : ""),
     );
     // Lit letters fill with the accent (its own text color on it); the rest stay muted text.
-    const name = NAME.split("").map((c, i) => {
-      const lit = i < this.letters;
+    const name = NAME.split("").map((letter, index) => {
+      const lit = index < this.letters;
       return div()
         .w(14)
         .flex()
         .justify_center()
-        .bg(lit ? t.accent : "#00000000")
-        .text_color(lit ? t.accent_foreground : t.muted)
-        .child(c);
+        .bg(lit ? palette.accent : "#00000000")
+        .text_color(lit ? palette.accent_foreground : palette.muted)
+        .child(letter);
     });
     const table = div()
       .id("machine")
       .relative()
-      .w(W)
-      .h(H)
-      .bg(t.canvas)
+      .w(WIDTH)
+      .h(HEIGHT)
+      .bg(palette.canvas)
       .overflow_hidden()
       .track_focus(this.focus)
       .on_key_down(key(true))
@@ -271,8 +288,8 @@ export default class Machine {
           .absolute()
           .left(0)
           .top(0)
-          .w(W / 2)
-          .h(H)
+          .w(WIDTH / 2)
+          .h(HEIGHT)
           .on_mouse_down("left", press("left", true))
           .on_mouse_up("left", press("left", false)),
       )
@@ -280,10 +297,10 @@ export default class Machine {
         div()
           .id("half-right")
           .absolute()
-          .left(W / 2)
+          .left(WIDTH / 2)
           .top(0)
-          .w(W / 2)
-          .h(H)
+          .w(WIDTH / 2)
+          .h(HEIGHT)
           .on_mouse_down("left", press("right", true))
           .on_mouse_up("left", press("right", false)),
       )
@@ -291,13 +308,13 @@ export default class Machine {
       .child(
         div()
           .absolute()
-          .left(SHRINE.x - SHRINE.w / 2)
+          .left(SHRINE.x - SHRINE.width / 2)
           .top(SHRINE.y)
-          .w(SHRINE.w)
-          .h(SHRINE.h)
-          .bg(lit("name") ? t.accent : t.raised)
+          .w(SHRINE.width)
+          .h(SHRINE.height)
+          .bg(lit("name") ? palette.accent : palette.raised)
           .border(2)
-          .border_color(t.accent),
+          .border_color(palette.accent),
       )
       .child(
         div()
@@ -308,42 +325,44 @@ export default class Machine {
           .children(name),
       )
       .children(bumpers)
-      .children(WALLS.flatMap((w, i) => this.pixels(w, 6, t.border, `wall-${i}`)))
-      .children(this.pixels(this.flipper("left"), 8, t.accent, "flip-l"))
-      .children(this.pixels(this.flipper("right"), 8, t.accent, "flip-r"))
+      .children(
+        WALLS.flatMap((wall, index) => this.pixels(wall, 6, palette.border, `wall-${index}`)),
+      )
+      .children(this.pixels(this.flipper("left"), 8, palette.accent, "flip-l"))
+      .children(this.pixels(this.flipper("right"), 8, palette.accent, "flip-r"))
       // The drain's dams, either side of the gap.
       .child(
         div()
           .absolute()
           .left(LEFT.x - 10)
-          .top(H - 14)
+          .top(HEIGHT - 14)
           .w(10)
           .h(14)
-          .bg(t.border),
+          .bg(palette.border),
       )
       .child(
         div()
           .absolute()
           .left(RIGHT.x)
-          .top(H - 14)
+          .top(HEIGHT - 14)
           .w(10)
           .h(14)
-          .bg(t.border),
+          .bg(palette.border),
       )
-      .when(Boolean(this.ball), (el) =>
-        el.child(
+      .when(Boolean(this.ball), (element) =>
+        element.child(
           div()
             .absolute()
-            .left(Math.round(this.ball.x - R))
-            .top(Math.round(this.ball.y - R))
-            .w(R * 2)
-            .h(R * 2)
-            .bg(t.foreground)
-            .rounded(R),
+            .left(Math.round(this.ball.x - RADIUS))
+            .top(Math.round(this.ball.y - RADIUS))
+            .w(RADIUS * 2)
+            .h(RADIUS * 2)
+            .bg(palette.foreground)
+            .rounded(RADIUS),
         ),
       )
-      .when(this.state !== "playing", (el) =>
-        el.child(
+      .when(this.state !== "playing", (element) =>
+        element.child(
           div()
             .absolute()
             .left(0)
@@ -367,7 +386,7 @@ export default class Machine {
             )
             .child(
               div()
-                .text_color(t.muted)
+                .text_color(palette.muted)
                 .child(
                   this.state === "over" ? `Best: ${this.best}` : "Z and / flip. Space launches.",
                 ),
@@ -376,7 +395,7 @@ export default class Machine {
               button(
                 "machine-go",
                 this.state === "over" ? "Play again" : "Launch",
-                (_e, cx) => this.launch(cx),
+                (_event, cx) => this.launch(cx),
                 { primary: true },
               ),
             ),
@@ -385,7 +404,7 @@ export default class Machine {
     return gameFrame(
       "machine",
       `${this.score} · ${"•".repeat(Math.max(0, this.balls))}`,
-      div().size_full().flex().justify_center().bg(t.canvas).child(table),
+      div().size_full().flex().justify_center().bg(palette.canvas).child(table),
     );
   }
 }

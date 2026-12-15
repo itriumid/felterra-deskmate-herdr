@@ -25,21 +25,22 @@ function tokens(scheme, palette = "rhodonite") {
   );
 }
 
-/** `a` laid over `b` at `amount` (0 to 1), as hex. */
-function mix(a, b, amount) {
-  const rgb = (hex) => [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16));
-  const [x, y] = [rgb(a), rgb(b)];
-  return `#${x
-    .map((c, i) =>
-      Math.round(c * amount + y[i] * (1 - amount))
+/** `from` laid over `to` at `amount` (0 to 1), as hex. */
+function mix(from, to, amount) {
+  const rgb = (hex) => [1, 3, 5].map((offset) => parseInt(hex.slice(offset, offset + 2), 16));
+  const [fromChannels, toChannels] = [rgb(from), rgb(to)];
+  return `#${fromChannels
+    .map((channel, index) =>
+      Math.round(channel * amount + toChannels[index] * (1 - amount))
         .toString(16)
         .padStart(2, "0"),
     )
     .join("")}`;
 }
 
-const rgb = (hex) => [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16));
-const reads = (fg, bg, needs) => contrast(rgb(fg), rgb(bg)) >= needs;
+const rgb = (hex) => [1, 3, 5].map((offset) => parseInt(hex.slice(offset, offset + 2), 16));
+const reads = (foreground, background, needs) =>
+  contrast(rgb(foreground), rgb(background)) >= needs;
 
 /**
  * The accent tinted into `base`, as strongly as `most` allows while every text color in `text`
@@ -49,7 +50,10 @@ const reads = (fg, bg, needs) => contrast(rgb(fg), rgb(bg)) >= needs;
 function tint(accent, base, most, text, lines) {
   for (let amount = most; amount > 0; amount = Math.round((amount - 0.01) * 100) / 100) {
     const fill = mix(accent, base, amount);
-    if (text.every((c) => reads(c, fill, TEXT)) && lines.every((c) => reads(c, fill, NON_TEXT)))
+    if (
+      text.every((color) => reads(color, fill, TEXT)) &&
+      lines.every((color) => reads(color, fill, NON_TEXT))
+    )
       return fill;
   }
   return base;
@@ -58,51 +62,58 @@ function tint(accent, base, most, text, lines) {
 const ORDER = ["black", "red", "green", "yellow", "blue", "magenta", "cyan", "white"];
 
 export function theme(scheme, palette = "rhodonite") {
-  const t = tokens(scheme, palette);
+  const tokenSet = tokens(scheme, palette);
   const code = PALETTE_CODE_COLORS[palette][scheme].terminal;
   const dark = scheme === "dark";
-  const ansi = [...ORDER, ...ORDER.map((n) => `bright${n[0].toUpperCase()}${n.slice(1)}`)].map(
-    (n) => code[n],
-  );
+  const ansi = [
+    ...ORDER,
+    ...ORDER.map((name) => `bright${name[0].toUpperCase()}${name.slice(1)}`),
+  ].map((name) => code[name]);
   return {
-    background: t.bg,
-    foreground: t.text,
+    background: tokenSet.bg,
+    foreground: tokenSet.text,
     // Selected terminal text: the accent itself on light; on dark, a tint of it, so the text on
     // top stays light.
-    selection: dark ? mix(t.accent, t.bg, 0.38) : t.accent,
-    cursor: t.focus,
+    selection: dark ? mix(tokenSet.accent, tokenSet.bg, 0.38) : tokenSet.accent,
+    cursor: tokenSet.focus,
     ansi,
     colors: {
       // The desk around the panes: a step away from the text, a shade darker than the terminal on
       // dark, a pink-warmed gray on light.
       canvas: dark
-        ? mix("#000000", t.surface, 0.32)
-        : tint(t.accent, t.elevated, 0.15, [t.text, t.muted], [t.focus, t["accent-edge"]]),
-      chrome: dark ? t.bg : t.elevated,
-      surface: t.surface,
-      popover: dark ? t.elevated : t.surface,
-      raised: t.elevated,
-      hover: t.elevated,
+        ? mix("#000000", tokenSet.surface, 0.32)
+        : tint(
+            tokenSet.accent,
+            tokenSet.elevated,
+            0.15,
+            [tokenSet.text, tokenSet.muted],
+            [tokenSet.focus, tokenSet["accent-edge"]],
+          ),
+      chrome: dark ? tokenSet.bg : tokenSet.elevated,
+      surface: tokenSet.surface,
+      popover: dark ? tokenSet.elevated : tokenSet.surface,
+      raised: tokenSet.elevated,
+      hover: tokenSet.elevated,
       // A selected row: the accent tinted into the surface, as far as muted text on it still
       // reaches 4.5:1.
       selected: tint(
-        t.accent,
-        t.surface,
+        tokenSet.accent,
+        tokenSet.surface,
         dark ? 0.08 : 0.36,
-        [t.text, t.muted],
-        [t.focus, t["accent-edge"]],
+        [tokenSet.text, tokenSet.muted],
+        [tokenSet.focus, tokenSet["accent-edge"]],
       ),
-      border: t.border,
-      input: t.surface,
-      foreground: t.text,
-      muted: t.muted,
+      border: tokenSet.border,
+      input: tokenSet.surface,
+      foreground: tokenSet.text,
+      muted: tokenSet.muted,
       // Decoration only, never text: a step quieter than muted.
-      dim: mix(t.muted, t.surface, 0.75),
-      accent: t.accent,
-      accent_foreground: t["on-accent"],
-      solid: t.text,
-      solid_foreground: t.bg,
-      ring: t.focus,
+      dim: mix(tokenSet.muted, tokenSet.surface, 0.75),
+      accent: tokenSet.accent,
+      accent_foreground: tokenSet["on-accent"],
+      solid: tokenSet.text,
+      solid_foreground: tokenSet.bg,
+      ring: tokenSet.focus,
       working: code.yellow,
       blocked: code.red,
       done: code.green,
@@ -134,8 +145,8 @@ export const MODULE = "mods/deskmate/palette.js";
 export function renderModule() {
   const edges = {};
   for (const { palette, scheme } of Object.values(FILES)) {
-    const t = tokens(scheme, palette);
-    edges[`${scheme}:${t.accent}`] = t["accent-edge"];
+    const tokenSet = tokens(scheme, palette);
+    edges[`${scheme}:${tokenSet.accent}`] = tokenSet["accent-edge"];
   }
   return (
     `// Written by tools/build-themes.mjs from @itrium/palettes. Do not edit.\n` +
