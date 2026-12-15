@@ -1,6 +1,7 @@
 // The bar along the top. Left: room for the window buttons, then the Deskmate menu and where
 // you are (space › tab). Right: the agent board (working, needs you, done; click to go to the
-// next one), the focus timer, the meters (processor, memory, storage, battery), light or dark,
+// next one), the focus timer, the meters (processor, graphics, memory, network, storage,
+// battery), light or dark,
 // the date and the time. Each one but the menu can be switched off in Settings › Look, and the
 // meters start off: they run macOS's own tools to read, so only those switched on ever run.
 // Dragging the bar moves the window.
@@ -32,8 +33,22 @@ import {
   timer,
   stopTimer,
   options,
+  measure,
 } from "./kit.js";
-import { parseBattery, parseMemory, parseCpu, parseStorage, size } from "./system.js";
+import {
+  parseBattery,
+  parseMemory,
+  parseMemoryPressure,
+  parseCpu,
+  parseCores,
+  parseGpu,
+  parseRoute,
+  parseTraffic,
+  stepNetwork,
+  parseStorage,
+  size,
+  amount,
+} from "./system.js";
 
 const LIGHTS = 78; // macOS window buttons
 
@@ -47,12 +62,34 @@ const METERS = {
     option: "show_cpu",
     label: "CPU",
     fast: true,
-    // Two samples a second apart: the first counts from boot.
-    read: async () =>
-      parseCpu(
+    // Two samples a second apart: the first counts from boot. The cores are asked once.
+    read: async (kept) => {
+      kept.cores ??= parseCores(
+        (
+          await exec("sysctl", [
+            "hw.ncpu",
+            "hw.perflevel0.name",
+            "hw.perflevel0.logicalcpu",
+            "hw.perflevel1.name",
+            "hw.perflevel1.logicalcpu",
+          ])
+        ).stdout,
+      );
+      const r = parseCpu(
         (await exec("iostat", ["-n", "0", "-c", "2", "-w", "1"], { timeout: 10_000 })).stdout,
-      ),
-    tip: (r) => `The processors are ${r.percent}% busy`,
+      );
+      return r && { ...r, cores: kept.cores };
+    },
+    tip: (r) => `The processors are ${r.percent}% busy${r.cores ? ` · ${r.cores}` : ""}`,
+  },
+  gpu: {
+    option: "show_gpu",
+    label: "GPU",
+    fast: true,
+    read: async () =>
+      parseGpu((await exec("ioreg", ["-r", "-d", "1", "-w", "0", "-c", "IOAccelerator"])).stdout),
+    tip: (r) =>
+      `The graphics processor is ${r.percent}% busy${r.used ? ` · ${size(r.used)} of memory in use` : ""}`,
   },
   memory: {
     option: "show_memory",
@@ -60,9 +97,46 @@ const METERS = {
     fast: true,
     read: async (kept) => {
       kept.memsize ??= Number((await exec("sysctl", ["-n", "hw.memsize"])).stdout.trim());
-      return parseMemory((await exec("vm_stat")).stdout, kept.memsize);
+      const r = parseMemory((await exec("vm_stat")).stdout, kept.memsize);
+      const p = parseMemoryPressure(
+        (await exec("sysctl", ["kern.memorystatus_vm_pressure_level", "vm.swapusage"])).stdout,
+      );
+      return r && { ...r, ...p };
     },
-    tip: (r) => `${size(r.used)} of ${size(r.total)} in use`,
+    tip: (r) =>
+      [
+        `${size(r.used)} of ${size(r.total)} in use`,
+        `apps ${size(r.apps)}, wired ${size(r.wired)}, compressed ${size(r.compressed)}`,
+        r.pressure && `pressure ${r.pressure}`,
+        r.swap !== null && (r.swap > 0 ? `${amount(r.swap)} swapped to disk` : "no swap"),
+      ]
+        .filter(Boolean)
+        .join(" · "),
+  },
+  network: {
+    option: "show_network",
+    label: "Network",
+    fast: true,
+    // Asks this Mac only: whether it has a route out, and what its interface has moved. It
+    // never contacts a server, so a dead router or a sign-in page still counts as online.
+    // Shown as online or offline only, it doesn't ask what moved.
+    read: async (kept) => {
+      const iface = parseRoute((await exec("route", ["-n", "get", "default"])).stdout);
+      if (options().network === "status") {
+        delete kept.network; // the speeds start again when they're shown
+        return { online: Boolean(iface), iface, status: true };
+      }
+      const traffic =
+        iface && parseTraffic((await exec("netstat", ["-ibn", "-I", iface])).stdout, iface);
+      kept.network = stepNetwork(kept.network, iface, traffic, Date.now());
+      return kept.network;
+    },
+    tip: (r) =>
+      r.online && r.status
+        ? `Online through ${r.iface}`
+        : r.online
+          ? `Online through ${r.iface} · ${amount(r.totalDown)} down, ${amount(r.totalUp)} up since the bar started`
+          : `Offline: this Mac has no route to a network`,
   },
   storage: {
     option: "show_storage",
@@ -89,8 +163,221 @@ const METERS = {
   },
 };
 const SLOW = 60_000;
-/** A reading worth noticing: a meter nearly full, or a battery nearly empty off the charger. */
-const strained = (k, r) => (k === "battery" ? r.percent <= 20 && !r.plugged : r.percent >= 90);
+/**
+ * A reading worth noticing: a meter nearly full, a battery nearly empty off the charger, memory
+ * under pressure (macOS fills memory with cache on purpose, so how much is used says little), or
+ * no network.
+ */
+function strained(k, r) {
+  if (k === "battery") return r.percent <= 20 && !r.plugged;
+  if (k === "memory" && r.pressure) return r.pressure !== "normal";
+  if (k === "network") return !r.online;
+  return r.percent >= 90;
+}
+/**
+ * A speed, "340 KB/s", in a slot wide enough for nearly any, so the bar holds still as the numbers
+ * change. It sits at the slot's right edge: the room a short speed leaves goes between it and its
+ * label, as in a column of figures, not after it as a gap before the next meter.
+ */
+const SPEED_W = Math.ceil(measure("888 KB/s"));
+const speedSlot = (bytes) =>
+  div()
+    .min_w(SPEED_W)
+    .flex()
+    .justify_end()
+    .child(`${amount(bytes)}/s`);
+
+/**
+ * The network's kite, drawn in 2 px cells on a 12 by 14 grid, since the font has no symbol for
+ * it. Online it flies: it bobs and drifts on the wind, its tail waves, and its string, held at the
+ * bottom left, follows it. Offline its string has snapped and it lies on the ground, the wind
+ * now and then lifting it and fluttering its tail; going offline, it falls there, and coming
+ * back, it rises. The two shapes differ, so neither rests on its color alone. Without
+ * animations, each holds its first frame.
+ */
+const CELL = 2;
+/** The cells marked "#" in rows of a drawing, as [column, row], from `top` down. */
+const drawn = (rows, top = 0) =>
+  rows.flatMap((row, y) => [...row].flatMap((c, x) => (c === "#" ? [[x, y + top]] : [])));
+// Wide near the top and long below, with a gap down the middle for its spine.
+// prettier-ignore
+const KITE = drawn([
+  "........#...",
+  ".......#.#..",
+  "......#####.",
+  ".......#.#..",
+  ".......#.#..",
+  "........#...",
+]);
+// Its tail, with two bows, waving one way and then the other.
+// prettier-ignore
+const KITE_TAIL = [
+  drawn([
+    "........#...",
+    ".........#..",
+    "........###.",
+    ".........#..",
+    "........#...",
+    ".......###..",
+    "........#...",
+  ], 6),
+  drawn([
+    "........#...",
+    ".......#....",
+    "......###...",
+    ".......#....",
+    "........#...",
+    "........###.",
+    ".........#..",
+  ], 6),
+];
+// From the kite's left point down to the hand that holds it, one cell a row.
+const KITE_STRING = Array.from({ length: 11 }, (_, i) => [
+  6 - Math.round(((i + 1) * 6) / 11),
+  i + 3,
+]);
+// Upside down, its nose in the ground.
+// prettier-ignore
+const FALLEN = drawn([
+  ".........#..",
+  "........#.#.",
+  "........#.#.",
+  ".......#####",
+  "........#.#.",
+  ".........#..",
+]);
+const FALLEN_TOP = 8; // the fallen kite's top row, so its nose touches the ground
+// Its tail draped from the tip, now on top, down to the ground, stirred now and then. Drawn
+// from the kite's top row, as it falls with the kite.
+// prettier-ignore
+const FALLEN_TAIL = [
+  drawn([
+    "........#...",
+    ".......#....",
+    "....###.....",
+    ".....#......",
+    "....#.......",
+    "...###......",
+  ]),
+  drawn([
+    "........#...",
+    ".......#....",
+    "......#.....",
+    "...###......",
+    "...#........",
+    "..###.......",
+  ]),
+];
+// prettier-ignore
+const SNAPPED = drawn([
+  ".#..........",
+  "#...........",
+  "#...........",
+], 11);
+// The wind: the kite bobs up and down and drifts sideways at different paces, so it never quite
+// repeats, and each cell of string moves as far as its share of the way up.
+const BOB = { by: 2, period: 1800 };
+const DRIFT = { by: -2, period: 2600 };
+
+/** Cells at their places in one color, in a box that fills its parent. */
+const cells = (list, color) =>
+  div()
+    .absolute()
+    .top(0)
+    .left(0)
+    .size_full()
+    .children(
+      list.map(([x, y]) =>
+        div()
+          .absolute()
+          .left(x * CELL)
+          .top(y * CELL)
+          .w(CELL)
+          .h(CELL)
+          .bg(color),
+      ),
+    );
+
+/**
+ * Two frames taking turns, as Tompel's on the dock do: opacity runs far past 0..1 so each switch
+ * is all but instant, and the second's loop is the first's turned around. `low` further below
+ * zero keeps the first frame up longer.
+ */
+const turns = (a, b, period, animate, low = -20, high = 21) =>
+  animate
+    ? [
+        a.loop("opacity", { from: 1 - low, to: 1 - high, period, easing: "linear" }),
+        b.loop("opacity", { from: low, to: high, period, easing: "linear" }),
+      ]
+    : [a];
+
+/** A layer that swings `top` and `left` by `share` of the wind, or holds still. */
+const windy = (el, share, animate) =>
+  animate
+    ? div()
+        .absolute()
+        .top(0)
+        .left(0)
+        .size_full()
+        .loop("top", { from: 0, to: BOB.by * share, period: BOB.period })
+        .child(
+          div()
+            .absolute()
+            .top(0)
+            .left(0)
+            .size_full()
+            .loop("left", { from: 0, to: DRIFT.by * share, period: DRIFT.period })
+            .child(el),
+        )
+    : el;
+
+/** The kite, flying when `online`, fallen when not. */
+function kite(online, t, animate) {
+  const scene = div()
+    .relative()
+    .flex_none()
+    .w(12 * CELL)
+    .h(14 * CELL);
+  // One element for the kite and its tail, so they fall and rise together between their places.
+  const body = div()
+    .id("kite")
+    .absolute()
+    .left(0)
+    .top(online ? 0 : FALLEN_TOP * CELL)
+    .w(12 * CELL)
+    .h(14 * CELL)
+    .when(animate, (el) =>
+      el.transition("top", { duration: 700, easing: online ? "ease-out" : "ease-in" }),
+    );
+  if (online) {
+    const string = KITE_STRING.map(([x, y]) =>
+      windy(cells([[x, y]], t.dim), (13 - y) / 11, animate),
+    );
+    const flying = body
+      .child(cells(KITE, t.muted))
+      .children(turns(cells(KITE_TAIL[0], t.muted), cells(KITE_TAIL[1], t.muted), 520, animate));
+    return scene.children(string).child(windy(flying, 1, animate));
+  }
+  // Lifted a cell for a moment now and then by a gust; on the ground the rest of the time.
+  const lying = turns(
+    cells(FALLEN, t.blocked),
+    cells(
+      FALLEN.map(([x, y]) => [x, y - 1]),
+      t.blocked,
+    ),
+    2600,
+    animate,
+    -60,
+    1,
+  );
+  const tail = turns(
+    cells(FALLEN_TAIL[0], t.blocked),
+    cells(FALLEN_TAIL[1], t.blocked),
+    640,
+    animate,
+  );
+  return scene.child(cells(SNAPPED, t.dim)).child(body.children(tail).children(lying));
+}
 
 /** Switches light and dark by setting `appearance` in Herdr's settings.json. */
 export async function toggleAppearance() {
@@ -139,6 +426,7 @@ export default class TopBar {
     const now = Date.now();
     for (const [k, m] of Object.entries(METERS)) {
       if (!o[m.option]) {
+        if (k === "network") delete this.kept.network; // its totals start again when back on
         if (this.readings[k] !== undefined) {
           delete this.readings[k];
           this.next[k] = 0;
@@ -166,7 +454,9 @@ export default class TopBar {
     const t = colors();
     const m = METERS[k];
     const warn = strained(k, r);
+    if (k === "network") return this.networkMeter(r, warn);
     const label = k === "battery" && r.charging ? "Charging" : m.label;
+    const animate = options().animations;
     const bar = div()
       .flex_none()
       .w(30)
@@ -175,9 +465,15 @@ export default class TopBar {
       .border_color(t.muted)
       .child(
         div()
+          .id(`meter-${k}-fill`)
           .h_full()
           .w(Math.round((26 * r.percent) / 100))
-          .bg(warn ? t.blocked : t.accent),
+          .bg(warn ? t.blocked : t.accent)
+          // Slides to each new reading instead of jumping; a charging battery pulses slowly.
+          .when(animate, (el) => el.transition("width", { duration: 400, easing: "ease-out" }))
+          .when(animate && k === "battery" && r.charging, (el) =>
+            el.loop("opacity", { from: 0.45, to: 1, period: 1600 }),
+          ),
       );
     return div()
       .id(`meter-${k}`)
@@ -195,6 +491,32 @@ export default class TopBar {
           .text_color(warn ? t.blocked : t.foreground)
           .child(`${r.percent}%`),
       );
+  }
+
+  /**
+   * Download and upload speeds while online, or the flying kite when only that's wanted; the
+   * fallen kite, in rose, when offline.
+   */
+  networkMeter(r, warn) {
+    const t = colors();
+    const el = div()
+      .id("meter-network")
+      .h_full()
+      .px(8)
+      .flex()
+      .items_center()
+      .gap(5)
+      .flex_none()
+      .tooltip(METERS.network.tip(r));
+    // The kite for online or offline: quiet while all is well, rose when it isn't. The tooltip
+    // says it in words.
+    const animate = options().animations;
+    if (warn || r.status) return el.child(kite(!warn, t, animate));
+    return el
+      .child(div().text_color(t.muted).child("Down"))
+      .child(speedSlot(r.down))
+      .child(div().text_color(t.muted).child("Up"))
+      .child(speedSlot(r.up));
   }
 
   item(id, el, onClick, tip) {
@@ -228,7 +550,16 @@ export default class TopBar {
     return this.item(
       "focus",
       [
-        f?.ends ? div().w(6).h(6).bg(t.accent) : div(),
+        // A running timer's dot breathes slowly, so it reads as counting down.
+        f?.ends
+          ? div()
+              .w(6)
+              .h(6)
+              .bg(t.accent)
+              .when(options().animations, (el) =>
+                el.loop("opacity", { from: 0.35, to: 1, period: 2400 }),
+              )
+          : div(),
         div()
           .text_color(f ? t.foreground : t.muted)
           .child(label),

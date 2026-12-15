@@ -57,11 +57,15 @@ export function options() {
     show_time: o.show_time ?? true,
     clock: o.clock ?? "12",
     show_cpu: o.show_cpu ?? false,
+    show_gpu: o.show_gpu ?? false,
     show_memory: o.show_memory ?? false,
+    show_network: o.show_network ?? false,
+    network: o.network ?? "speeds",
     show_storage: o.show_storage ?? false,
     show_battery: o.show_battery ?? false,
     meters: o.meters ?? "text",
     refresh: o.refresh ?? "5",
+    animations: o.animations ?? true,
   };
 }
 export const dark = () => Boolean(settings()?.dark);

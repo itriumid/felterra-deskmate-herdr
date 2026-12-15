@@ -1,5 +1,5 @@
 // The top bar's clock, date and meters, worked out from text only: the output of macOS's own
-// tools (pmset, vm_stat, iostat, df) and a Date. Nothing here runs a program or touches the
+// tools (pmset, vm_stat, iostat, sysctl, ioreg, netstat, route, df) and a Date. Nothing here runs a program or touches the
 // screen, so tests can run it directly (tests/system.test.mjs). topbar.js runs the tools, and
 // only for the meters the person switched on.
 
@@ -66,7 +66,14 @@ export function parseMemory(text, total) {
   if (!page || !total || parts.some(Number.isNaN)) return null;
   const [anonymous, purgeable, wired, compressed] = parts;
   const used = (anonymous - purgeable + wired + compressed) * page;
-  return { percent: percent(used, total), used, total };
+  return {
+    percent: percent(used, total),
+    used,
+    total,
+    apps: (anonymous - purgeable) * page,
+    wired: wired * page,
+    compressed: compressed * page,
+  };
 }
 
 /**
@@ -78,6 +85,130 @@ export function parseCpu(text) {
   const rows = (text ?? "").split("\n").filter((l) => /^\s*\d+\s+\d+\s+\d+\s/.test(l));
   const idle = Number(rows.at(-1)?.trim().split(/\s+/)[2]);
   return Number.isNaN(idle) ? null : { percent: Math.max(0, Math.min(100, 100 - idle)) };
+}
+
+/**
+ * `sysctl hw.ncpu hw.perflevel0.name hw.perflevel0.logicalcpu hw.perflevel1.name
+ * hw.perflevel1.logicalcpu`: "4 Super and 6 Efficiency cores" on Apple silicon, "8 cores" on a Mac
+ * that has one kind, or null.
+ */
+export function parseCores(text) {
+  const values = Object.fromEntries(
+    (text ?? "").split("\n").map((l) => l.split(": ").map((x) => x.trim())),
+  );
+  const value = (key) => values[key];
+  const levels = [0, 1]
+    .map((n) => ({
+      name: value(`hw.perflevel${n}.name`),
+      count: Number(value(`hw.perflevel${n}.logicalcpu`)),
+    }))
+    .filter((l) => l.name && l.count);
+  if (levels.length > 1) return `${levels.map((l) => `${l.count} ${l.name}`).join(" and ")} cores`;
+  const all = Number(value("hw.ncpu"));
+  return all ? `${all} cores` : null;
+}
+
+const PRESSURE = { 1: "normal", 2: "high", 4: "critical" };
+
+/**
+ * `sysctl kern.memorystatus_vm_pressure_level vm.swapusage`: { pressure, swap }. Pressure is how
+ * hard macOS is working to find memory ("normal", "high", "critical"), the same as Activity
+ * Monitor's graph; swap is how many bytes it has written out to disk.
+ */
+export function parseMemoryPressure(text) {
+  const level = /kern\.memorystatus_vm_pressure_level: (\d+)/.exec(text ?? "")?.[1];
+  const swap = /used = ([\d.]+)([KMG])/.exec(text ?? "");
+  const unit = { K: 1e3, M: 2 ** 20, G: 2 ** 30 };
+  return {
+    pressure: PRESSURE[level] ?? null,
+    swap: swap ? Math.round(Number(swap[1]) * unit[swap[2]]) : null,
+  };
+}
+
+/**
+ * `ioreg -r -d 1 -w 0 -c IOAccelerator`: { percent, used } for the busiest graphics processor,
+ * or null when none reports its load. Used is the memory it has in use, in bytes.
+ */
+export function parseGpu(text) {
+  const gpus = [...(text ?? "").matchAll(/"PerformanceStatistics" = \{([^}]*)\}/g)]
+    .map(([, stats]) => ({
+      percent: Number(/"Device Utilization %"=(\d+)/.exec(stats)?.[1]),
+      used: Number(/"In use system memory"=(\d+)/.exec(stats)?.[1]) || null,
+    }))
+    .filter((g) => !Number.isNaN(g.percent));
+  if (!gpus.length) return null;
+  const g = gpus.reduce((a, b) => (b.percent > a.percent ? b : a));
+  return { percent: Math.max(0, Math.min(100, g.percent)), used: g.used };
+}
+
+/** `route -n get default`: the interface the Mac reaches the network through, or null if none. */
+export function parseRoute(text) {
+  return /^\s*interface: (\S+)/m.exec(text ?? "")?.[1] ?? null;
+}
+
+/**
+ * `netstat -ibn -I <interface>`: { received, sent } in bytes since the Mac started, from the
+ * interface's link row. Read from the right, since that row leaves its address out for some
+ * interfaces.
+ */
+export function parseTraffic(text, iface) {
+  const row = (text ?? "")
+    .split("\n")
+    .map((l) => l.trim().split(/\s+/))
+    .find((r) => r[0] === iface && /^<Link#/.test(r[2] ?? ""));
+  if (!row || row.length < 10) return null;
+  const received = Number(row.at(-5));
+  const sent = Number(row.at(-2));
+  return Number.isNaN(received) || Number.isNaN(sent) ? null : { received, sent };
+}
+
+/**
+ * The network meter's next state, from the last one, what the tools said (`iface` from
+ * parseRoute, `traffic` from parseTraffic) and when, in milliseconds. Speeds come from what moved
+ * since the last read; the totals add it up for as long as the bar has been reading. Changing
+ * networks, or counters going back (the interface came back up), skips one step instead of
+ * counting a jump.
+ */
+export function stepNetwork(last, iface, traffic, at) {
+  const totals = { down: last?.totalDown ?? 0, up: last?.totalUp ?? 0 };
+  if (!iface || !traffic) {
+    return {
+      online: false,
+      iface: null,
+      down: 0,
+      up: 0,
+      totalDown: totals.down,
+      totalUp: totals.up,
+    };
+  }
+  const seconds = last?.at == null ? 0 : (at - last.at) / 1000;
+  const same = last?.online && last.iface === iface && seconds > 0;
+  const down = same ? traffic.received - last.received : -1;
+  const up = same ? traffic.sent - last.sent : -1;
+  const counted = down >= 0 && up >= 0;
+  return {
+    online: true,
+    iface,
+    received: traffic.received,
+    sent: traffic.sent,
+    at,
+    down: counted ? down / seconds : 0,
+    up: counted ? up / seconds : 0,
+    totalDown: totals.down + (counted ? down : 0),
+    totalUp: totals.up + (counted ? up : 0),
+  };
+}
+
+/** "820 B", "340 KB", "1.2 MB", "3.4 GB": one decimal under 10, in thousands like size(). */
+export function amount(bytes) {
+  const units = ["B", "KB", "MB", "GB", "TB"];
+  let n = Math.max(0, bytes);
+  let i = 0;
+  while (n >= 1000 && i < units.length - 1) {
+    n /= 1000;
+    i += 1;
+  }
+  return `${i > 0 && n < 10 ? n.toFixed(1) : Math.round(n)} ${units[i]}`;
 }
 
 /**

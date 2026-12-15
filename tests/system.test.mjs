@@ -9,6 +9,13 @@ import {
   parseMemory,
   parseCpu,
   parseStorage,
+  parseCores,
+  parseMemoryPressure,
+  parseGpu,
+  parseRoute,
+  parseTraffic,
+  stepNetwork,
+  amount,
 } from "../mods/deskmate/system.js";
 
 const AFTERNOON = new Date(2026, 11, 12, 13, 4);
@@ -97,4 +104,95 @@ test("storage counts what's free for every volume on the disk", () => {
   assert.equal(s.used, (482746452 - 182826912) * 1024);
   assert.equal(s.percent, 62);
   assert.equal(parseStorage(""), null);
+});
+
+test("the cores read by kind on Apple silicon, as a count elsewhere", () => {
+  const silicon = [
+    "hw.ncpu: 10",
+    "hw.perflevel0.name: Super",
+    "hw.perflevel0.logicalcpu: 4",
+    "hw.perflevel1.name: Efficiency",
+    "hw.perflevel1.logicalcpu: 6",
+  ].join("\n");
+  assert.equal(parseCores(silicon), "4 Super and 6 Efficiency cores");
+  assert.equal(parseCores("hw.ncpu: 8\n"), "8 cores");
+  assert.equal(parseCores(""), null);
+});
+
+test("memory pressure and swap come from sysctl", () => {
+  const calm =
+    "kern.memorystatus_vm_pressure_level: 1\nvm.swapusage: total = 0.00M  used = 0.00M  free = 0.00M  (encrypted)\n";
+  assert.deepEqual(parseMemoryPressure(calm), { pressure: "normal", swap: 0 });
+  const tight =
+    "kern.memorystatus_vm_pressure_level: 4\nvm.swapusage: total = 2048.00M  used = 1536.00M  free = 512.00M  (encrypted)\n";
+  assert.deepEqual(parseMemoryPressure(tight), { pressure: "critical", swap: 1536 * 2 ** 20 });
+  assert.deepEqual(parseMemoryPressure(""), { pressure: null, swap: null });
+});
+
+test("memory breaks down into apps, wired and compressed", () => {
+  const vm = [
+    "Mach Virtual Memory Statistics: (page size of 16384 bytes)",
+    "Pages wired down:                             100.",
+    "Pages purgeable:                               10.",
+    "Anonymous pages:                              300.",
+    "Pages occupied by compressor:                  50.",
+  ].join("\n");
+  const m = parseMemory(vm, 17_179_869_184);
+  assert.equal(m.apps, 290 * 16384);
+  assert.equal(m.wired, 100 * 16384);
+  assert.equal(m.compressed, 50 * 16384);
+});
+
+test("the graphics load is the busiest processor's", () => {
+  const ioreg =
+    '+-o AGXAcceleratorG14X  <class AGXAcceleratorG14X>\n    "PerformanceStatistics" = {"In use system memory (driver)"=0,"Tiler Utilization %"=16,"Renderer Utilization %"=22,"Device Utilization %"=22,"In use system memory"=534364160}\n' +
+    '+-o IntelAccelerator\n    "PerformanceStatistics" = {"Device Utilization %"=7}\n';
+  assert.deepEqual(parseGpu(ioreg), { percent: 22, used: 534364160 });
+  assert.equal(parseGpu("+-o IOAccelerator\n"), null);
+});
+
+test("the network reads its route and the interface's link row", () => {
+  const route =
+    "   route to: default\ndestination: default\n    gateway: 10.0.0.1\n  interface: en0\n";
+  assert.equal(parseRoute(route), "en0");
+  assert.equal(parseRoute("route: writing to routing socket: not in table\n"), null);
+  const netstat = [
+    "Name       Mtu   Network       Address            Ipkts Ierrs     Ibytes    Opkts Oerrs     Obytes  Coll",
+    "en0        1500  <Link#15>   00:0e:c6:30:f5:e2     6515     0    1233938     1851     0     439877     0",
+    "en0        1500  10.17.5/24    10.17.5.117         6515     -    1233938     1851     -     439877     -",
+    "utun4      1380  <Link#22>                          900     0      50000      800     0      40000     0",
+  ].join("\n");
+  assert.deepEqual(parseTraffic(netstat, "en0"), { received: 1233938, sent: 439877 });
+  assert.deepEqual(parseTraffic(netstat, "utun4"), { received: 50000, sent: 40000 });
+  assert.equal(parseTraffic(netstat, "en9"), null);
+});
+
+test("network speeds and totals come from what moved between reads", () => {
+  let s = stepNetwork(undefined, "en0", { received: 1000, sent: 500 }, 0);
+  assert.equal(s.online, true);
+  assert.equal(s.down, 0); // nothing to compare with yet
+  s = stepNetwork(s, "en0", { received: 5000, sent: 1500 }, 2000);
+  assert.equal(s.down, 2000);
+  assert.equal(s.up, 500);
+  assert.equal(s.totalDown, 4000);
+  // A new network skips one step, and keeps the totals.
+  s = stepNetwork(s, "en5", { received: 90, sent: 10 }, 3000);
+  assert.equal(s.down, 0);
+  assert.equal(s.totalDown, 4000);
+  // Offline keeps the totals too.
+  s = stepNetwork(s, null, null, 4000);
+  assert.equal(s.online, false);
+  assert.equal(s.totalUp, 1000);
+  // Counters going back (the interface reset) count nothing.
+  s = stepNetwork(s, "en5", { received: 100, sent: 20 }, 5000);
+  s = stepNetwork(s, "en5", { received: 50, sent: 30 }, 6000);
+  assert.equal(s.down, 0);
+  assert.equal(s.totalDown, 4000);
+});
+
+test("amounts keep one decimal only under 10", () => {
+  assert.equal(amount(820), "820 B");
+  assert.equal(amount(340_000), "340 KB");
+  assert.equal(amount(1_234_567), "1.2 MB");
+  assert.equal(amount(3_400_000_000), "3.4 GB");
 });

@@ -157,14 +157,35 @@
     "show_cpu": {
       "kind": "switch",
       "label": "Top bar: processor load",
-      "description": "Runs macOS's iostat every refresh to read it. macOS only.",
+      "description": "Runs macOS's iostat every refresh to read it; the tooltip lists the cores. macOS only.",
+      "default": false
+    },
+    "show_gpu": {
+      "kind": "switch",
+      "label": "Top bar: graphics load",
+      "description": "Runs macOS's ioreg every refresh to read it. Hidden on a Mac whose graphics don't report it. macOS only.",
       "default": false
     },
     "show_memory": {
       "kind": "switch",
       "label": "Top bar: memory used",
-      "description": "Runs macOS's vm_stat every refresh to read it. macOS only.",
+      "description": "Runs macOS's vm_stat and sysctl every refresh to read it; turns rose under memory pressure. macOS only.",
       "default": false
+    },
+    "show_network": {
+      "kind": "switch",
+      "label": "Top bar: network",
+      "description": "A kite, flying when online and fallen when offline, or the download and upload speeds. Runs macOS's route every refresh, and netstat for the speeds; never contacts a server. macOS only.",
+      "default": false
+    },
+    "network": {
+      "kind": "choice",
+      "label": "Network as",
+      "default": "speeds",
+      "choices": [
+        { "value": "speeds", "label": "Speeds: Down 340 KB/s Up 12 KB/s" },
+        { "value": "status", "label": "A kite: flying online, fallen offline" }
+      ]
     },
     "show_storage": {
       "kind": "switch",
@@ -178,6 +199,12 @@
       "description": "Runs macOS's pmset once a minute to read it. Hidden on a Mac without a battery. macOS only.",
       "default": false
     },
+    "animations": {
+      "kind": "switch",
+      "label": "Top bar: animations",
+      "description": "The network's kite flying, falling and rising, meter bars sliding, a charging battery and a running focus timer pulsing. Off, everything stays and holds still.",
+      "default": true
+    },
     "meters": {
       "kind": "choice",
       "label": "Meters as",
@@ -190,7 +217,7 @@
     "refresh": {
       "kind": "choice",
       "label": "Meters refresh every",
-      "description": "Processor load and memory. Storage and battery refresh once a minute.",
+      "description": "Processor, graphics, memory and network. Storage and battery refresh once a minute.",
       "default": "5",
       "choices": [
         { "value": "1", "label": "1 second" },

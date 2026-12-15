@@ -58,10 +58,18 @@ writes down.
 The top bar is yours to arrange too. Each part of it but the menu can be switched off: where you
 are, the agent board, the focus timer, the light and dark switch, the date and the time. The date
 reads "Sat 12 Dec", "12 Dec" or "2026-12-12", the time "1:34 PM" or "13:34". On a Mac it can also
-show the processor's load, memory and storage in use, and the battery, as text ("CPU 23%") or as
-small bars with the number. Those four start switched off; the processor and memory refresh every
-1, 2, 5 or 15 seconds, storage and the battery once a minute, and only while the window is on screen.
-A meter nearly full, or a battery at 20% off the charger, turns rose.
+show the processor's and graphics' load, memory and storage in use, and the battery, as text ("CPU
+23%") or as small bars with the number, and the network's download and upload speeds. Their tooltips
+say more: the processor's cores, what's holding the memory and how hard macOS is working to find
+more, and how much the network has moved since the bar started. The network meter can show a kite
+instead of the speeds: online it flies, bobbing on the wind with its tail waving, and offline its
+string snaps and it falls, nose first, in rose. Offline, the speeds give way to the fallen kite too.
+The meter asks only the Mac, never a server, so a dead router or a sign-in page still counts as
+online. The meters start switched off; the processor, graphics, memory and network refresh every 1,
+2, 5 or 15 seconds, storage and the battery once a minute, and only while the window is on screen. A
+meter nearly full, memory under pressure, no network, or a battery at 20% off the charger turns
+rose. The kite, the meter bars sliding to each new reading, a charging battery and a running focus
+timer are animated; switch off Top bar: animations and they all hold still.
 
 It works on tall screens as well as wide ones: the dock keeps to one row, the names shorten, and
 the spaces and tabs that don't fit wait behind a "more" tile. The panes follow Herdr's own layout.
