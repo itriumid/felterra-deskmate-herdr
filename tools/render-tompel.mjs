@@ -18,7 +18,7 @@ import { fileURLToPath, pathToFileURL } from "node:url";
 const here = dirname(fileURLToPath(import.meta.url));
 const source = resolve(process.argv[2] ?? resolve(here, "../../felterra-deskmate"));
 const output = resolve(here, "../mods/deskmate/img/tompel");
-const { draw, RESTING, WIDTH, HEIGHT } = await import(
+const { draw, RESTING, WIDTH, HEIGHT, COLORS } = await import(
   pathToFileURL(resolve(source, "src/lib/art/tompel.ts")).href
 );
 
@@ -37,15 +37,130 @@ const POSES = {
   "look-left": { look: [-1, 0], tail: -0.5 },
   "look-right": { look: [1, 0], tail: 0.5 },
   "look-down": { look: [0, 1], head: 1 },
-  // Watching agents work: his eyes follow the work back and forth, tail swishing the other way.
-  "watch-left": { look: [-1, 1], tail: 0.7, ears: "twitch" },
-  "watch-right": { look: [1, 1], tail: -0.7 },
   wash: { leftPaw: "face", eyes: "closed", mouth: "tongue" },
   yawn: { eyes: "closed", mouth: "open", ears: "flat", head: 1 },
   swat: { rightPaw: "up", ears: "flat", look: [1, -1], mouth: "open" },
   grumpy: { ears: "flat", eyes: "half", tail: -1 },
   knead: { leftPaw: "lift", eyes: "happy", tail: 0.3 },
+  // Petting: each a pair of frames he moves between.
+  "knead-right": { rightPaw: "lift", eyes: "happy", tail: -0.3 },
+  purr: { eyes: "closed", head: 1, tail: 0.8 },
+  "purr-sway": { eyes: "closed", head: 1, tail: -0.2 },
+  headbutt: { eyes: "happy", head: 2, look: [-1, 0], tail: 0.6 },
+  blep: { eyes: "happy", mouth: "tongue", tail: 0.6 },
+  "high-five": { rightPaw: "up", eyes: "happy", mouth: "open", tail: 0.8 },
+  // Idle antics.
+  stretch: { leftPaw: "down", rightPaw: "down", head: 3, eyes: "closed", mouth: "open" },
+  "lick-paw": { rightPaw: "face", mouth: "tongue", eyes: "half", look: [1, 0] },
+  "bird-left": { look: [-1, -1], ears: "twitch", tail: -1 },
+  "bird-right": { look: [1, -1], tail: 1 },
+  "tail-left": { look: [1, 1], tail: 1 },
+  "tail-right": { look: [1, 1], tail: -1, ears: "twitch" },
+  doze: { eyes: "half", head: 2 },
+  "doze-off": { eyes: "closed", head: 3 },
+  // Knitting while agents work: paws taking turns with the needles, eyes on the work.
+  "knit-left": { leftPaw: "lift", look: [0, 1], head: 1, tail: 0.4 },
+  "knit-right": { rightPaw: "lift", look: [0, 1], head: 1, tail: -0.4 },
 };
+
+/**
+ * Things he holds, painted over a pose after it's drawn, in his own colors and in the crop's
+ * pixels (0 to 75 across and down). Knitting: two needles crossing in front of his chest, held in
+ * whichever paw is up; a red swatch, dotted white like his collar, hanging from them; and a ball
+ * of yarn at his feet, its strand pulled tighter as each stitch is worked.
+ */
+const NEEDLE = COLORS.black[0];
+const KNOB = COLORS.accent[1];
+const YARN = COLORS.red;
+const KNIT = {
+  // [from, to] for each needle: the end in his paw, then its tip. The raised paw's needle is up.
+  left: {
+    needles: [
+      [
+        [24, 59],
+        [37, 49],
+      ],
+      [
+        [35, 62],
+        [24, 53],
+      ],
+    ],
+    sag: 3,
+  },
+  right: {
+    needles: [
+      [
+        [24, 62],
+        [35, 53],
+      ],
+      [
+        [35, 59],
+        [22, 49],
+      ],
+    ],
+    sag: 1,
+  },
+};
+function knitting(side) {
+  return (put) => {
+    const { needles, sag } = KNIT[side];
+    // The strand, from the ball over the ground to the swatch, sagging when it's slack.
+    for (let i = 0; i <= 20; i++) {
+      const t = i / 20;
+      const x = Math.round(8 + (27 - 8) * t);
+      const y = Math.round(67 + (65 - 67) * t + sag * 4 * t * (1 - t));
+      put(x, y, YARN[2]);
+    }
+    // The ball, with a strand wound round it and a highlight.
+    for (let y = -4; y <= 4; y++) {
+      for (let x = -4; x <= 4; x++) {
+        const d = x * x + y * y;
+        if (d > 18) continue;
+        const edge = d > 12;
+        const wound = (x + y + 8) % 3 === 0;
+        put(
+          7 + x,
+          70 + y,
+          edge ? COLORS.outline : wound ? YARN[0] : x + y < -2 ? YARN[2] : YARN[1],
+        );
+      }
+    }
+    // The swatch: rows of red under the needles, a light row and white dots like his collar.
+    for (let y = 61; y <= 66; y++) {
+      for (let x = 26; x <= 33; x++) {
+        const side = x === 26 || x === 33 || y === 66;
+        put(
+          x,
+          y,
+          side ? YARN[0] : y === 62 ? YARN[2] : (x + y) % 3 === 0 ? COLORS.white[2] : YARN[1],
+        );
+      }
+    }
+    // The needles, each with a knob on its end, over everything.
+    for (const [[x0, y0], [x1, y1]] of needles) {
+      const steps = Math.max(Math.abs(x1 - x0), Math.abs(y1 - y0));
+      for (let i = 0; i <= steps; i++) {
+        put(
+          Math.round(x0 + ((x1 - x0) * i) / steps),
+          Math.round(y0 + ((y1 - y0) * i) / steps),
+          NEEDLE,
+        );
+      }
+      put(x0, y0, KNOB);
+    }
+  };
+}
+const PROPS = { "knit-left": knitting("left"), "knit-right": knitting("right") };
+
+/** The pose drawn, with its props painted on. */
+function art(name) {
+  const pixels = draw({ ...RESTING, ...POSES[name] });
+  PROPS[name]?.((x, y, [r, g, b]) => {
+    if (x < 0 || y < 0 || x >= CROP.w || y >= CROP.h) return;
+    pixels.set([r, g, b, 255], ((CROP.y + y) * WIDTH + CROP.x + x) * 4);
+  });
+  return pixels;
+}
 
 function crc32(bytes) {
   let c,
@@ -102,12 +217,12 @@ function frame(art, mirrored) {
 }
 
 // Nothing may sit outside the crop, or he'd be cut off.
-for (const [name, pose] of Object.entries(POSES)) {
-  const art = draw({ ...RESTING, ...pose });
+for (const name of Object.keys(POSES)) {
+  const pixels = art(name);
   for (let y = 0; y < HEIGHT; y++) {
     for (let x = 0; x < WIDTH; x++) {
       const inside = x >= CROP.x && x < CROP.x + CROP.w && y >= CROP.y && y < CROP.y + CROP.h;
-      if (!inside && art[(y * WIDTH + x) * 4 + 3])
+      if (!inside && pixels[(y * WIDTH + x) * 4 + 3])
         throw new Error(`pose ${name} draws outside the crop at ${x},${y}`);
     }
   }
@@ -115,10 +230,10 @@ for (const [name, pose] of Object.entries(POSES)) {
 
 mkdirSync(output, { recursive: true });
 for (const f of readdirSync(output)) if (f.endsWith(".png")) rmSync(resolve(output, f));
-for (const [name, pose] of Object.entries(POSES)) {
-  const art = draw({ ...RESTING, ...pose });
-  writeFileSync(resolve(output, `${name}.png`), frame(art, false));
-  writeFileSync(resolve(output, `${name}-r.png`), frame(art, true));
+for (const name of Object.keys(POSES)) {
+  const pixels = art(name);
+  writeFileSync(resolve(output, `${name}.png`), frame(pixels, false));
+  writeFileSync(resolve(output, `${name}-r.png`), frame(pixels, true));
 }
 let commit = "unknown";
 try {

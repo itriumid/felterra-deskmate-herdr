@@ -7,9 +7,13 @@ import {
   line,
   key,
   closing,
+  pick,
+  ANTICS,
+  PETS,
   MEOW_AFTER,
   SWAT_AFTER,
 } from "../mods/deskmate/tompel.js";
+import { existsSync } from "node:fs";
 
 const NOW = 1_000_000_000;
 const options = { balloons: "needed", escalate: true };
@@ -43,8 +47,8 @@ test("he sits by the shown space while agents idle", () => {
   assert.equal(d.spot, "s1");
 });
 
-test("he watches agents work, glancing faster the more are busy, never faster than 350 ms", () => {
-  assert.equal(run([agent({ status: "working" })]).pose, "watch");
+test("he knits while agents work, faster the more are busy, never faster than 350 ms a stitch", () => {
+  assert.equal(run([agent({ status: "working" })]).pose, "knit");
   assert.equal(run([agent({ status: "working" })]).pace, 900);
   assert.equal(
     run([agent({ status: "working" }), agent({ address: "t2", status: "working" })]).pace,
@@ -162,4 +166,36 @@ test("closing a tab or space asks when something still runs, per the setting", (
     closing({ kind: "tab", name: "4", running: ["nvim"], confirm: "processes" }).text,
     "nvim is still running in it. Closing ends it.",
   );
+});
+
+test("a pet or an antic never comes twice running", () => {
+  for (const moves of [PETS, ANTICS]) {
+    for (const last of Object.keys(moves)) {
+      for (const r of [0, 0.3, 0.6, 0.999])
+        assert.notEqual(
+          pick(moves, last, () => r),
+          last,
+        );
+    }
+  }
+  assert.equal(
+    pick({ only: {} }, "only", () => 0.5),
+    "only",
+  );
+});
+
+test("every frame a move names has been drawn", () => {
+  for (const moves of [PETS, ANTICS]) {
+    for (const [name, move] of Object.entries(moves)) {
+      assert.ok(move.ms > 0, name);
+      assert.ok(move.frames.length === 1 || move.period >= 100, name);
+      for (const frame of move.frames) {
+        const file = new URL(`../mods/deskmate/img/tompel/${frame}.png`, import.meta.url);
+        assert.ok(existsSync(file), `${name}: ${frame}.png`);
+      }
+    }
+  }
+  for (const frame of ["knit-left", "knit-right"]) {
+    assert.ok(existsSync(new URL(`../mods/deskmate/img/tompel/${frame}.png`, import.meta.url)));
+  }
 });

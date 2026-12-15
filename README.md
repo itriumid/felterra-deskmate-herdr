@@ -11,8 +11,8 @@ doing.
 
 ## What Tompel does
 
-- **Watches your agents work**, sitting by the space you're in, his eyes darting back and forth
-  faster the more of them are busy.
+- **Knits while your agents work**, sitting by the space you're in with a ball of red yarn at his
+  feet, his needles going faster the more of them are busy.
 - **Walks to the space that needs you** when an agent is blocked, and gets louder the longer it
   waits: he looks up at once, meows after two minutes, and swats at the tile after ten (escalation
   can be switched off).
@@ -24,9 +24,10 @@ doing.
 - **Do not disturb** curls him up in the corner. Nothing pings; the notes still fill up.
 - **A focus timer** in his menu (15, 25 or 50 minutes), counting down in the top bar while it
   runs. When it rings he yawns, stretches and suggests a break.
-- **Idle antics** when nothing's going on: washing, looking about, kneading. None of them ever
-  touches your work.
-- Click him to pet him; right-click him for his menu.
+- **Idle antics** when nothing's going on: washing, stretching, kneading, watching a bird go by,
+  chasing his tail with his eyes, dozing off. None of them ever touches your work.
+- Click him to pet him, and he kneads, purrs, headbutts, bleps or gives you a high five, never the
+  same twice running; right-click him for his menu.
 
 Everything happens the moment you ask for it; Tompel catches up afterward. He never slows you down.
 
