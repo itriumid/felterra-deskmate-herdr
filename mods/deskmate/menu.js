@@ -1,5 +1,5 @@
 // A popup menu: a list of items, each doing one thing (`act`): run a command, set shared state,
-// open an overlay, start the focus timer, or close a tab or space. Separators are { sep: true }.
+// open an overlay, start the focus timer, or close a tab or space. Separators are { separator: true }.
 // Opened with openOverlay({ props: { role: "menu", items } }); closes itself after a choice. It
 // takes the keyboard when it opens: Up and Down move, Enter chooses, Escape (Herdr's) closes.
 
