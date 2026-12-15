@@ -522,7 +522,7 @@ export default class TopBar {
       .gap(5)
       .flex_none()
       .tooltip(METERS.network.tip(reading));
-    // The kite for online or offline: quiet while all is well, rose when it isn'theme. The tooltip
+    // The kite for online or offline: quiet while all is well, rose when it isn't. The tooltip
     // says it in words for the pointer, and the label for a screen reader.
     const animate = options().animations;
     if (warn || reading.status) {
