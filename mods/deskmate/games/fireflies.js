@@ -41,6 +41,9 @@ export default class Fireflies {
   stop(why) {
     this.state = "over";
     this.why = why;
+    // The fireflies fly home with the round: left on the field, they'd stay clickable under the
+    // results and count past the best score already kept.
+    this.flies = [];
     this.best = Math.max(this.best, this.caught);
     this.task?.cancel?.();
   }
@@ -104,7 +107,7 @@ export default class Fireflies {
             .cursor_pointer()
             .loop("top", { from: fly.y, to: fly.y - fly.drift, period: 1400 })
             .on_mouse_down("left", (_event, cx) => {
-              if (fly.caught) return;
+              if (fly.caught || this.state !== "playing") return;
               fly.caught = true;
               this.flies = this.flies.filter((other) => other !== fly);
               this.caught++;
