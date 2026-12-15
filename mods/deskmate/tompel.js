@@ -8,8 +8,8 @@
 //      louder he gets, if the person allows it: alert, then grumpy (2 minutes), then swatting
 //      at the tile (10 minutes).
 //   3. An agent finished while you weren't looking: he goes to its tile, pleased.
-//   4. Agents are working: he sits by the space you're in and watches them work, his eyes darting
-//      faster the more are busy.
+//   4. Agents are working: he sits by the space you're in and knits while they work, faster the
+//      more are busy.
 //   5. Agents are open but idle: he sits by your space; idle antics, if allowed.
 //   6. Nothing runs: he naps.
 // He never does anything to your work on his own. Every action is one the person chose.
@@ -17,15 +17,41 @@
 export const MEOW_AFTER = 2 * 60 * 1000;
 export const SWAT_AFTER = 10 * 60 * 1000;
 
-/** The idle antics, and how long each lasts. */
+/**
+ * A move: one frame, or two he goes back and forth between every `period` ms, for `ms` in all.
+ * The idle antics, while nothing needs him:
+ */
 export const ANTICS = {
-  wash: 2600,
-  yawn: 1800,
-  "look-left": 1600,
-  "look-right": 1600,
-  "look-down": 1400,
-  knead: 2400,
+  wash: { frames: ["wash", "lick-paw"], period: 900, ms: 2600 },
+  yawn: { frames: ["yawn"], ms: 1800 },
+  "look-left": { frames: ["look-left"], ms: 1600 },
+  "look-right": { frames: ["look-right"], ms: 1600 },
+  "look-down": { frames: ["look-down"], ms: 1400 },
+  knead: { frames: ["knead", "knead-right"], period: 520, ms: 2400 },
+  stretch: { frames: ["stretch", "yawn"], period: 1800, ms: 2400 },
+  bird: { frames: ["bird-left", "bird-right"], period: 1400, ms: 2800 },
+  "tail-chase": { frames: ["tail-left", "tail-right"], period: 600, ms: 2400 },
+  doze: { frames: ["doze", "doze-off"], period: 2200, ms: 4400 },
 };
+
+/** And what he does when he's petted, a different one each time: */
+export const PETS = {
+  knead: { frames: ["knead", "knead-right"], period: 420, ms: 2400 },
+  purr: { frames: ["purr", "purr-sway"], period: 900, ms: 2600 },
+  headbutt: { frames: ["headbutt", "happy"], period: 600, ms: 2000 },
+  blep: { frames: ["blep"], ms: 2000 },
+  "high-five": { frames: ["high-five", "happy"], period: 700, ms: 1800 },
+};
+
+/**
+ * One of `moves`' names, never `last` (so a move doesn't come twice running) unless it's the only
+ * one. `random` is Math.random, or a stand-in for tests.
+ */
+export function pick(moves, last, random = Math.random) {
+  const names = Object.keys(moves);
+  const fresh = names.length > 1 ? names.filter((name) => name !== last) : names;
+  return fresh[Math.min(fresh.length - 1, Math.floor(random() * fresh.length))];
+}
 
 /** A key that names one state of one agent, so dismissing it lasts until the state changes. */
 export const key = (a) => `${a.address}:${a.status}:${a.since ?? 0}`;
@@ -57,7 +83,7 @@ export function withSince(agents, seen, now) {
  * @param {number} s.now       epoch milliseconds
  * @param {string[]} s.dismissed  keys the person waved away
  * @returns {{ spot: string, pose: string, agent: object|null, level: number, balloon: boolean, pace: number }}
- *   spot: a space id, or "corner"; pace: ms per glance while he watches agents work, 0 when he isn't.
+ *   spot: a space id, or "corner"; pace: ms per stitch while he knits as agents work, 0 when he isn't.
  */
 export function decide({ agents, spaces, quiet, options, now, dismissed = [] }) {
   const shown = spaces.find((s) => s.active)?.id ?? spaces[0]?.id ?? "corner";
@@ -99,10 +125,10 @@ export function decide({ agents, spaces, quiet, options, now, dismissed = [] }) 
 
   const working = agents.filter((a) => a.status === "working").length;
   if (working) {
-    // One agent: a calm 520 ms a step; each more, 80 ms quicker, down to 200.
+    // One agent: a calm 900 ms a stitch; each more, 110 ms quicker, down to 350.
     return {
       spot: shown,
-      pose: "watch",
+      pose: "knit",
       agent: null,
       level: 0,
       balloon: false,

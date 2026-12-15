@@ -1,9 +1,10 @@
 // Closing a tab or a space from the dock, the way a pane closes from its title bar: Tompel asks
 // first when the confirmations setting says so (tompel.js decides), and swats once it's done.
 
-import { panes, spaces, run, setShared } from "herdr";
+import { panes, spaces, run, setShared, home } from "herdr";
 import { options, confirmDialog } from "./kit.js";
 import { closing } from "./tompel.js";
+import { tabLabel } from "./labels.js";
 
 /** The programs still running in these tabs, by name. Shells don't count. */
 const runningIn = (tabIds) =>
@@ -34,8 +35,17 @@ export function close(kind, id) {
       .flatMap((x) => x.tabs ?? [])
       .find((x) => x.id === id);
     if (!t) return;
-    ask(closing({ kind, name: t.name, running: runningIn(new Set([id])), confirm }), "tab.close", {
-      id,
-    });
+    ask(
+      closing({
+        kind,
+        name: tabLabel(t, panes(), home()),
+        running: runningIn(new Set([id])),
+        confirm,
+      }),
+      "tab.close",
+      {
+        id,
+      },
+    );
   }
 }

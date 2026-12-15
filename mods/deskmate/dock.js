@@ -19,6 +19,7 @@ import {
   setBadge,
   openOverlay,
   checking,
+  home,
 } from "herdr";
 import {
   timer,
@@ -43,7 +44,8 @@ import {
   setQuiet,
   panel,
 } from "./kit.js";
-import { decide, changes, line, key, withSince, ANTICS } from "./tompel.js";
+import { tabLabel } from "./labels.js";
+import { decide, changes, line, key, withSince, pick, ANTICS, PETS } from "./tompel.js";
 
 const TILE_H = 30;
 
@@ -84,10 +86,10 @@ export default class Dock {
     const o = options();
     const now = Date.now();
     if (o.antics && !this.antic && this.state?.pose === "rest" && Math.random() < 0.22) {
-      const names = Object.keys(ANTICS);
-      const name = names[Math.floor(Math.random() * names.length)];
+      const name = pick(ANTICS, this.lastAntic);
       this.antic = name;
-      cx.timer.after(ANTICS[name], (cx) => {
+      this.lastAntic = name;
+      cx.timer.after(ANTICS[name].ms, (cx) => {
         this.antic = null;
         cx.notify();
       });
@@ -133,9 +135,10 @@ export default class Dock {
       return (own.find((p) => p.focused) ?? own[0])?.branch ?? null;
     };
     const tabTile = (t, nameW, branchW) => {
-      const name = fit(t.name, nameW);
+      const label = tabLabel(t, all, home());
+      const name = fit(label, nameW);
       const b = branchW ? branchOf(t) : null;
-      const branch = b && b !== t.name ? fit(b, branchW) : "";
+      const branch = b && b !== label ? fit(b, branchW) : "";
       const w = 8 + dot(t.status) + measure(name) + (branch ? 8 + measure(branch) : 0) + 8;
       return { kind: "tab", id: t.id, tab: t, name, branch, w: Math.ceil(w) };
     };
@@ -221,12 +224,14 @@ export default class Dock {
       setBadge(blocked ? String(blocked) : null);
     }
 
-    // Petting him (his menu): a happy knead for a moment.
+    // Petting him (a click on him): one of his happy moves, a different one from last time.
     const pet = shared("deskmate.pet");
     if (pet && pet !== this.petted) {
       if (this.petted !== undefined) {
-        this.flash = { pose: "knead", until: now + 2400 };
-        cx.timer.after(2420, (cx) => cx.notify());
+        const name = pick(PETS, this.lastPet);
+        this.lastPet = name;
+        this.flash = { move: PETS[name], until: now + PETS[name].ms };
+        cx.timer.after(PETS[name].ms + 20, (cx) => cx.notify());
       }
       this.petted = pet;
     } else if (this.petted === undefined) this.petted = pet ?? null;
@@ -331,7 +336,10 @@ export default class Dock {
       const items = x.hidden.map((h) =>
         h.kind === "space"
           ? { label: h.space.name, act: { run: ["space.select", { id: h.space.id }] } }
-          : { label: h.tab.name, act: { run: ["tab.select", { id: h.tab.id }] } },
+          : {
+              label: tabLabel(h.tab, panes(), home()),
+              act: { run: ["tab.select", { id: h.tab.id }] },
+            },
       );
       return panel(div().size_full().flex().items_center().justify_center().child(x.name), {
         shadow: 2,
@@ -462,16 +470,14 @@ export default class Dock {
 
   tompel(state, walking, tilesTop, size) {
     const breakTime = Boolean(timer()?.done) && !state.agent && !quiet();
-    const pose =
-      this.flash && Date.now() < this.flash.until
-        ? this.flash.pose
-        : walking
-          ? "walk"
-          : breakTime
-            ? "yawn"
-            : this.antic && state.pose === "rest"
-              ? this.antic
-              : state.pose;
+    const flashing = this.flash && Date.now() < this.flash.until;
+    // A move (a pet, an antic) is one frame or two in turn; anything else is a pose by name.
+    const move = flashing
+      ? (this.flash.move ?? { frames: [this.flash.pose] })
+      : !walking && !breakTime && this.antic && state.pose === "rest"
+        ? ANTICS[this.antic]
+        : null;
+    const pose = move ? "move" : walking ? "walk" : breakTime ? "yawn" : state.pose;
     const top = tilesTop - 4 - size + 2; // sitting on the ledge
     const step = walking ? 220 : state.pace;
     // Two frames take turns: opacity runs far past 0..1 so each switch is almost instant, and
@@ -491,7 +497,10 @@ export default class Dock {
     ];
     let base;
     let over = null;
-    if (pose === "watch") [base, over] = pair("watch-left", "watch-right", step);
+    if (move && move.frames.length > 1)
+      [base, over] = pair(move.frames[0], move.frames[1], move.period);
+    else if (move) base = tompelImage(move.frames[0], size, this.facingRight);
+    else if (pose === "knit") [base, over] = pair("knit-left", "knit-right", step);
     else if (pose === "walk") [base, over] = pair("stomp-left", "stomp-right", step);
     else if (pose === "rest") [base, over] = pair("rest", "blink", 4200, -60, 1);
     else base = tompelImage(pose, size, this.facingRight);
@@ -508,8 +517,15 @@ export default class Dock {
       .when(state.level === 2 && !walking, (el) =>
         el.loop("top", { from: top, to: top - 4, period: 500 }),
       )
-      .tooltip("Tompel")
-      .on_click((e, cx) => this.menu(e, cx))
+      .tooltip("Tompel: click to pet him, right-click for his menu")
+      .on_click((_e, cx) => {
+        setShared("deskmate.pet", Date.now());
+        cx.notify();
+      })
+      .on_mouse_down("right", (event, cx) => {
+        cx.stop_propagation();
+        this.menu(event, cx);
+      })
       .child(base)
       .when(Boolean(over), (el) => el.child(over));
   }
@@ -525,9 +541,30 @@ export default class Dock {
     cx.notify();
   }
 
+  /** The focus timer's items: start one, or stop the one running or ringing. */
+  focusItems() {
+    const focus = timer();
+    if (focus?.ends) {
+      const left = Math.max(1, Math.ceil((focus.ends - Date.now()) / 60_000));
+      return [
+        {
+          label: `Stop the focus timer (${left} minute${left === 1 ? "" : "s"} left)`,
+          act: { shared: ["deskmate.timer", null] },
+        },
+      ];
+    }
+    if (focus?.done)
+      return [{ label: "Back from my break", act: { shared: ["deskmate.timer", null] } }];
+    return [15, 25, 50].map((minutes) => ({
+      label: `Focus for ${minutes} minutes`,
+      act: { timer: minutes },
+    }));
+  }
+
   menuItems() {
     return [
-      { label: "Pet Tompel", act: { shared: ["deskmate.pet", Date.now()] } },
+      ...this.focusItems(),
+      { sep: true },
       {
         label: "What did I miss?",
         act: {
