@@ -15,10 +15,10 @@ const GAP = 112;
 const POLE = 24;
 const EVERY = 1500;
 const SIZE = 30;
-const X = 70;
+const PLAYER_X = 70;
 
 export default class Hop {
-  init(_p, cx) {
+  init(_properties, cx) {
     this.state = "ready";
     this.best = 0;
     this.size = { width: 400, height: 330 };
@@ -28,7 +28,7 @@ export default class Hop {
 
   reset() {
     this.y = 120;
-    this.vy = 0;
+    this.velocity = 0;
     this.poles = [];
     this.score = 0;
     this.spawnIn = 600;
@@ -38,7 +38,7 @@ export default class Hop {
     this.reset();
     this.state = "playing";
     this.last = Date.now();
-    this.vy = HOP;
+    this.velocity = HOP;
     this.focus.focus();
     if (checking()) return;
     this.task?.cancel?.();
@@ -46,41 +46,41 @@ export default class Hop {
   }
 
   hop(cx) {
-    if (this.state === "playing") this.vy = HOP;
+    if (this.state === "playing") this.velocity = HOP;
     else this.start(cx);
   }
 
   step(cx) {
     if (this.state !== "playing") return;
     const now = Date.now();
-    const dt = Math.min(50, now - this.last);
+    const elapsed = Math.min(50, now - this.last);
     this.last = now;
     const { width, height } = this.size;
     const ground = height - 26;
-    this.vy += GRAVITY * dt;
-    this.y += this.vy * dt;
-    this.spawnIn -= dt;
+    this.velocity += GRAVITY * elapsed;
+    this.y += this.velocity * elapsed;
+    this.spawnIn -= elapsed;
     if (this.spawnIn <= 0) {
       this.spawnIn = EVERY;
       const top = 30 + Math.random() * (ground - GAP - 60);
       this.poles.push({ x: width, top, scored: false });
     }
-    for (const p of this.poles) {
-      p.x -= SPEED * dt;
-      if (!p.scored && p.x + POLE < X) {
-        p.scored = true;
+    for (const pole of this.poles) {
+      pole.x -= SPEED * elapsed;
+      if (!pole.scored && pole.x + POLE < PLAYER_X) {
+        pole.scored = true;
         this.score++;
       }
     }
-    this.poles = this.poles.filter((p) => p.x > -POLE);
+    this.poles = this.poles.filter((pole) => pole.x > -POLE);
     const hit =
       this.y < 0 ||
       this.y + SIZE > ground ||
       this.poles.some(
-        (p) =>
-          X + SIZE - 6 > p.x &&
-          X + 6 < p.x + POLE &&
-          (this.y + 4 < p.top || this.y + SIZE - 4 > p.top + GAP),
+        (pole) =>
+          PLAYER_X + SIZE - 6 > pole.x &&
+          PLAYER_X + 6 < pole.x + POLE &&
+          (this.y + 4 < pole.top || this.y + SIZE - 4 > pole.top + GAP),
       );
     if (hit) {
       this.state = "over";
@@ -90,10 +90,10 @@ export default class Hop {
     cx.notify();
   }
 
-  bamboo(x, top, h, id) {
-    const t = colors();
+  bamboo(x, top, height, id) {
+    const palette = colors();
     const joints = [];
-    for (let y = 18; y < h - 4; y += 26)
+    for (let y = 18; y < height - 4; y += 26)
       joints.push(div().absolute().left(0).top(y).w_full().h(3).bg("#5f8a57"));
     return div()
       .id(id)
@@ -101,7 +101,7 @@ export default class Hop {
       .left(Math.round(x))
       .top(Math.round(top))
       .w(POLE)
-      .h(Math.max(0, Math.round(h)))
+      .h(Math.max(0, Math.round(height)))
       .bg("#8fbf84")
       .border_l(3)
       .border_color("#b9dcae")
@@ -109,7 +109,7 @@ export default class Hop {
   }
 
   render(_cx) {
-    const t = colors();
+    const palette = colors();
     const { width, height } = this.size;
     const ground = height - 26;
     const band = Math.ceil(height / SKY.length);
@@ -119,34 +119,34 @@ export default class Hop {
       .relative()
       .overflow_hidden()
       .track_focus(this.focus)
-      .on_key_down((e, cx) => {
-        if (e.keystroke === "space" || e.keystroke === "up") this.hop(cx);
+      .on_key_down((event, cx) => {
+        if (event.keystroke === "space" || event.keystroke === "up") this.hop(cx);
       })
-      .on_mouse_down("left", (_e, cx) => {
+      .on_mouse_down("left", (_event, cx) => {
         if (this.state === "playing") this.hop(cx);
       })
-      .on_size_change((s, cx) => {
-        this.size = s;
+      .on_size_change((size, cx) => {
+        this.size = size;
         cx.notify();
       })
       .children(
-        SKY.map((c, i) =>
+        SKY.map((color, index) =>
           div()
             .absolute()
             .left(0)
-            .top(i * band)
+            .top(index * band)
             .w_full()
             .h(band + 1)
-            .bg(c),
+            .bg(color),
         ),
       )
       // Roofs along the bottom.
       .children(
-        [0, 70, 130, 210, 270, 350].map((x, i) =>
+        [0, 70, 130, 210, 270, 350].map((x, index) =>
           div()
             .absolute()
             .left(x)
-            .top(ground - 18 - (i % 3) * 10)
+            .top(ground - 18 - (index % 3) * 10)
             .w(70)
             .h(60)
             .bg("#241f26"),
@@ -154,26 +154,26 @@ export default class Hop {
       )
       .child(div().absolute().left(0).top(ground).w_full().h(26).bg("#1b171c"))
       .children(
-        this.poles.flatMap((p, i) => [
-          this.bamboo(p.x, 0, p.top, `pt-${i}`),
-          this.bamboo(p.x, p.top + GAP, ground - p.top - GAP, `pb-${i}`),
+        this.poles.flatMap((pole, index) => [
+          this.bamboo(pole.x, 0, pole.top, `pt-${index}`),
+          this.bamboo(pole.x, pole.top + GAP, ground - pole.top - GAP, `pb-${index}`),
         ]),
       )
       .child(
         div()
           .absolute()
-          .left(X - 4)
+          .left(PLAYER_X - 4)
           .top(Math.round(this.y) - 4)
           .child(
             tompelImage(
-              this.state === "over" ? "grumpy" : this.vy < 0 ? "happy" : "alert",
+              this.state === "over" ? "grumpy" : this.velocity < 0 ? "happy" : "alert",
               SIZE + 8,
               true,
             ),
           ),
       )
-      .when(this.state !== "playing", (el) =>
-        el.child(
+      .when(this.state !== "playing", (element) =>
+        element.child(
           div()
             .absolute()
             .size_full()
@@ -202,7 +202,7 @@ export default class Hop {
               button(
                 "hop-go",
                 this.state === "over" ? "Again" : "Start",
-                (_e, cx) => this.start(cx),
+                (_event, cx) => this.start(cx),
                 { primary: true },
               ),
             ),

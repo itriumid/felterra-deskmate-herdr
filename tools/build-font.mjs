@@ -33,10 +33,10 @@ const DESCENDER = -2 * UNIT;
 // ---- glyphs
 
 /** Reads `GLYPHS` from pixel_font.gd: "character": "rows from the top, separated by spaces". */
-function readGlyphs(gd) {
-  const block = gd.slice(
-    gd.indexOf("const GLYPHS := {"),
-    gd.indexOf("\n}", gd.indexOf("const GLYPHS := {")),
+function readGlyphs(fontScript) {
+  const block = fontScript.slice(
+    fontScript.indexOf("const GLYPHS := {"),
+    fontScript.indexOf("\n}", fontScript.indexOf("const GLYPHS := {")),
   );
   const glyphs = new Map();
   for (const match of block.matchAll(/^\t"((?:\\.|[^"\\])+)": "([#. ]+)",?$/gm)) {
@@ -83,8 +83,8 @@ const EXTRAS = {
 /** One rectangle per run of ink in a row, clockwise, in font units (y up from the baseline). */
 function contours(rows) {
   const out = [];
-  rows.forEach((row, r) => {
-    const top = (ASCENT - r) * UNIT;
+  rows.forEach((row, rowIndex) => {
+    const top = (ASCENT - rowIndex) * UNIT;
     const bottom = top - UNIT;
     let start = -1;
     for (let x = 0; x <= row.length; x++) {
@@ -111,28 +111,28 @@ class Writer {
   constructor() {
     this.bytes = [];
   }
-  u8(v) {
-    this.bytes.push(v & 0xff);
+  u8(value) {
+    this.bytes.push(value & 0xff);
     return this;
   }
-  u16(v) {
-    return this.u8(v >> 8).u8(v);
+  u16(value) {
+    return this.u8(value >> 8).u8(value);
   }
-  i16(v) {
-    return this.u16(v < 0 ? v + 0x10000 : v);
+  i16(value) {
+    return this.u16(value < 0 ? value + 0x10000 : value);
   }
-  u32(v) {
-    return this.u16(Math.floor(v / 0x10000)).u16(v & 0xffff);
+  u32(value) {
+    return this.u16(Math.floor(value / 0x10000)).u16(value & 0xffff);
   }
-  i64(v) {
-    return this.u32(Math.floor(v / 2 ** 32)).u32(v % 2 ** 32);
+  i64(value) {
+    return this.u32(Math.floor(value / 2 ** 32)).u32(value % 2 ** 32);
   }
-  tag(s) {
-    for (const c of s) this.u8(c.charCodeAt(0));
+  tag(text) {
+    for (const character of text) this.u8(character.charCodeAt(0));
     return this;
   }
-  raw(b) {
-    for (const v of b) this.u8(v);
+  raw(bytes) {
+    for (const value of bytes) this.u8(value);
     return this;
   }
   pad4() {
@@ -146,9 +146,14 @@ class Writer {
 
 function checksum(bytes) {
   let sum = 0;
-  for (let i = 0; i < bytes.length; i += 4) {
+  for (let offset = 0; offset < bytes.length; offset += 4) {
     sum =
-      (sum + ((bytes[i] << 24) | (bytes[i + 1] << 16) | (bytes[i + 2] << 8) | bytes[i + 3])) >>> 0;
+      (sum +
+        ((bytes[offset] << 24) |
+          (bytes[offset + 1] << 16) |
+          (bytes[offset + 2] << 8) |
+          bytes[offset + 3])) >>>
+      0;
   }
   return sum;
 }
@@ -157,13 +162,15 @@ function checksum(bytes) {
 
 function buildFont(glyphs, version, when) {
   // Glyph order: .notdef, space, then by code point.
-  const entries = [...glyphs.entries()].sort((a, b) => a[0].codePointAt(0) - b[0].codePointAt(0));
+  const entries = [...glyphs.entries()].sort(
+    (first, second) => first[0].codePointAt(0) - second[0].codePointAt(0),
+  );
   const order = [
     { name: ".notdef", code: null, rows: ["###", "#.#", "#.#", "#.#", "#.#", "#.#", "###"] },
     { name: "space", code: 0x20, rows: null },
-    ...entries.map(([c, rows]) => ({
-      name: `u${c.codePointAt(0).toString(16).toUpperCase().padStart(4, "0")}`,
-      code: c.codePointAt(0),
+    ...entries.map(([character, rows]) => ({
+      name: `u${character.codePointAt(0).toString(16).toUpperCase().padStart(4, "0")}`,
+      code: character.codePointAt(0),
       rows,
     })),
   ];
@@ -174,19 +181,19 @@ function buildFont(glyphs, version, when) {
   let [xMin, yMin, xMax, yMax] = [0, 0, 0, 0];
   let maxPoints = 0;
   let maxContours = 0;
-  for (const g of order) {
+  for (const glyph of order) {
     offsets.push(glyf.length);
-    if (!g.rows) {
+    if (!glyph.rows) {
       metrics.push({ advance: (SPACE_WIDTH + LETTER_SPACING) * UNIT, lsb: 0 });
       continue;
     }
-    const width = Math.max(...g.rows.map((r) => r.length));
-    const shapes = contours(g.rows);
+    const width = Math.max(...glyph.rows.map((row) => row.length));
+    const shapes = contours(glyph.rows);
     metrics.push({ advance: (width + LETTER_SPACING) * UNIT, lsb: 0 });
     if (!shapes.length) continue;
     const points = shapes.flat();
-    const xs = points.map((p) => p[0]);
-    const ys = points.map((p) => p[1]);
+    const xs = points.map((point) => point[0]);
+    const ys = points.map((point) => point[1]);
     const box = [Math.min(...xs), Math.min(...ys), Math.max(...xs), Math.max(...ys)];
     metrics[metrics.length - 1].lsb = box[0];
     [xMin, yMin, xMax, yMax] = [
@@ -199,30 +206,30 @@ function buildFont(glyphs, version, when) {
     maxContours = Math.max(maxContours, shapes.length);
     glyf.i16(shapes.length).i16(box[0]).i16(box[1]).i16(box[2]).i16(box[3]);
     let end = -1;
-    for (const s of shapes) glyf.u16((end += s.length));
+    for (const shape of shapes) glyf.u16((end += shape.length));
     glyf.u16(0); // no instructions
-    for (let i = 0; i < points.length; i++) glyf.u8(0x01); // on curve, 16-bit deltas
-    let px = 0;
+    for (let index = 0; index < points.length; index++) glyf.u8(0x01); // on curve, 16-bit deltas
+    let previousX = 0;
     for (const [x] of points) {
-      glyf.i16(x - px);
-      px = x;
+      glyf.i16(x - previousX);
+      previousX = x;
     }
-    let py = 0;
+    let previousY = 0;
     for (const [, y] of points) {
-      glyf.i16(y - py);
-      py = y;
+      glyf.i16(y - previousY);
+      previousY = y;
     }
     glyf.pad4();
   }
   offsets.push(glyf.length);
 
   const loca = new Writer();
-  for (const o of offsets) loca.u32(o);
+  for (const offset of offsets) loca.u32(offset);
 
   const hmtx = new Writer();
-  for (const m of metrics) hmtx.u16(m.advance).i16(m.lsb);
+  for (const metric of metrics) hmtx.u16(metric.advance).i16(metric.lsb);
 
-  const advanceMax = Math.max(...metrics.map((m) => m.advance));
+  const advanceMax = Math.max(...metrics.map((metric) => metric.advance));
   const hhea = new Writer()
     .u32(0x00010000)
     .i16(ASCENDER)
@@ -280,14 +287,18 @@ function buildFont(glyphs, version, when) {
 
   // cmap: format 4, one segment per run of consecutive codes.
   const coded = order
-    .map((g, i) => ({ code: g.code, id: i }))
-    .filter((g) => g.code !== null && g.code <= 0xffff);
+    .map((glyph, index) => ({ code: glyph.code, id: index }))
+    .filter((glyph) => glyph.code !== null && glyph.code <= 0xffff);
   const segments = [];
-  for (const g of coded) {
+  for (const glyph of coded) {
     const last = segments[segments.length - 1];
-    if (last && g.code === last.end + 1 && g.id === last.startId + (g.code - last.start))
-      last.end = g.code;
-    else segments.push({ start: g.code, end: g.code, startId: g.id });
+    if (
+      last &&
+      glyph.code === last.end + 1 &&
+      glyph.id === last.startId + (glyph.code - last.start)
+    )
+      last.end = glyph.code;
+    else segments.push({ start: glyph.code, end: glyph.code, startId: glyph.id });
   }
   segments.push({ start: 0xffff, end: 0xffff, startId: 0 });
   const segX2 = segments.length * 2;
@@ -300,11 +311,11 @@ function buildFont(glyphs, version, when) {
     .u16(search)
     .u16(Math.log2(search / 2))
     .u16(segX2 - search);
-  for (const s of segments) sub.u16(s.end);
+  for (const segment of segments) sub.u16(segment.end);
   sub.u16(0);
-  for (const s of segments) sub.u16(s.start);
-  for (const s of segments)
-    sub.u16(s.start === 0xffff ? 1 : (s.startId - s.start + 0x10000) & 0xffff);
+  for (const segment of segments) sub.u16(segment.start);
+  for (const segment of segments)
+    sub.u16(segment.start === 0xffff ? 1 : (segment.startId - segment.start + 0x10000) & 0xffff);
   for (const _ of segments) sub.u16(0);
   const cmap = new Writer()
     .u16(0)
@@ -317,10 +328,10 @@ function buildFont(glyphs, version, when) {
     .u32(20)
     .raw(sub.bytes);
 
-  const advances = metrics.map((m) => m.advance);
+  const advances = metrics.map((metric) => metric.advance);
   const os2 = new Writer()
     .u16(4)
-    .i16(Math.round(advances.reduce((a, b) => a + b, 0) / advances.length))
+    .i16(Math.round(advances.reduce((total, advance) => total + advance, 0) / advances.length))
     .u16(400)
     .u16(5)
     .u16(0)
@@ -342,8 +353,8 @@ function buildFont(glyphs, version, when) {
     .u32(0) // Unicode ranges: Basic Latin
     .tag("ITRM")
     .u16(0x00c0) // regular, use typographic metrics
-    .u16(Math.min(...coded.map((g) => g.code)))
-    .u16(Math.min(0xffff, Math.max(...coded.map((g) => g.code))))
+    .u16(Math.min(...coded.map((glyph) => glyph.code)))
+    .u16(Math.min(0xffff, Math.max(...coded.map((glyph) => glyph.code))))
     .i16(ASCENDER)
     .i16(DESCENDER)
     .i16(0)
@@ -372,10 +383,10 @@ function buildFont(glyphs, version, when) {
     [13, "This Font Software is licensed under the SIL Open Font License, Version 1.1."],
     [14, "https://openfontlicense.org"],
   ];
-  const strings = names.map(([, s]) =>
-    [...s].flatMap((c) => {
-      const v = c.charCodeAt(0);
-      return [v >> 8, v & 0xff];
+  const strings = names.map(([, text]) =>
+    [...text].flatMap((character) => {
+      const code = character.charCodeAt(0);
+      return [code >> 8, code & 0xff];
     }),
   );
   const name = new Writer()
@@ -383,11 +394,11 @@ function buildFont(glyphs, version, when) {
     .u16(names.length)
     .u16(6 + names.length * 12);
   let at = 0;
-  names.forEach(([id], i) => {
-    name.u16(3).u16(1).u16(0x409).u16(id).u16(strings[i].length).u16(at);
-    at += strings[i].length;
+  names.forEach(([id], index) => {
+    name.u16(3).u16(1).u16(0x409).u16(id).u16(strings[index].length).u16(at);
+    at += strings[index].length;
   });
-  for (const s of strings) name.raw(s);
+  for (const encoded of strings) name.raw(encoded);
 
   const post = new Writer()
     .u32(0x00030000)
@@ -412,19 +423,19 @@ function buildFont(glyphs, version, when) {
     .u16(Math.log2(pow))
     .u16(count * 16 - pow * 16);
   let offset = 12 + count * 16;
-  const bodies = tags.map((t) => {
-    const b = [...tables[t].bytes];
-    const padded = [...b];
+  const bodies = tags.map((tag) => {
+    const bytes = [...tables[tag].bytes];
+    const padded = [...bytes];
     while (padded.length % 4) padded.push(0);
-    return { t, b, padded };
+    return { tag, bytes, padded };
   });
-  for (const { t, b, padded } of bodies) {
-    font.tag(t.padEnd(4, " ")).u32(checksum(padded)).u32(offset).u32(b.length);
+  for (const { tag, bytes, padded } of bodies) {
+    font.tag(tag.padEnd(4, " ")).u32(checksum(padded)).u32(offset).u32(bytes.length);
     offset += padded.length;
   }
   let headAt = 0;
-  for (const { t, padded } of bodies) {
-    if (t === "head") headAt = font.length;
+  for (const { tag, padded } of bodies) {
+    if (tag === "head") headAt = font.length;
     font.raw(padded);
   }
   const adjust = (0xb1b0afba - checksum(font.bytes)) >>> 0;
@@ -448,7 +459,7 @@ for (const [character, rows] of Object.entries(EXTRAS)) {
   }
 }
 for (const [character, rows] of glyphs) {
-  if (new Set(rows.map((r) => r.length)).size !== 1)
+  if (new Set(rows.map((row) => row.length)).size !== 1)
     throw new Error(`glyph ${JSON.stringify(character)} has rows of different widths`);
 }
 let commit = "unknown";
@@ -466,7 +477,7 @@ writeFileSync(output, buildFont(glyphs, 1.0, Number(when) + SINCE_1904));
 // Each character's advance in pixels at 11 px, so the mod can lay text out to the pixel and know
 // where everything is (Tompel walks to a tile's middle) without measuring the screen.
 const advances = Object.fromEntries(
-  [...glyphs].map(([c, rows]) => [c, rows[0].length + LETTER_SPACING]),
+  [...glyphs].map(([character, rows]) => [character, rows[0].length + LETTER_SPACING]),
 );
 writeFileSync(
   resolve(dirname(output), "../metrics.js"),

@@ -31,11 +31,11 @@ const ROLES = {
 };
 
 export default class Deskmate extends View {
-  init(p, cx) {
-    const pr = props() ?? p ?? {};
-    const Role = ROLES[pr.role] ?? (pr.title !== undefined ? Toast : null);
+  init(initial, cx) {
+    const properties = props() ?? initial ?? {};
+    const Role = ROLES[properties.role] ?? (properties.title !== undefined ? Toast : null);
     this.role = Role ? new Role() : null;
-    this.role?.init?.(pr, cx);
+    this.role?.init?.(properties, cx);
   }
 
   render(cx) {

@@ -10,7 +10,7 @@ import { gameFrame } from "./frame.js";
 const LENGTH = 30_000;
 const LIFE = 2200;
 
-const stateOf = (a) => `${a.address}:${a.status}:${a.since ?? a.seq}`;
+const stateOf = (agent) => `${agent.address}:${agent.status}:${agent.since ?? agent.seq}`;
 
 export default class Fireflies {
   init() {
@@ -31,7 +31,7 @@ export default class Fireflies {
     // agent finishing again later still ends the round.
     this.calm = new Set(
       agents()
-        .filter((a) => a.status === "blocked" || a.status === "done")
+        .filter((agent) => agent.status === "blocked" || agent.status === "done")
         .map(stateOf),
     );
     if (checking()) return;
@@ -49,7 +49,8 @@ export default class Fireflies {
     if (this.state !== "playing") return;
     const now = Date.now();
     const news = agents().find(
-      (a) => (a.status === "blocked" || a.status === "done") && !this.calm.has(stateOf(a)),
+      (agent) =>
+        (agent.status === "blocked" || agent.status === "done") && !this.calm.has(stateOf(agent)),
     );
     if (news)
       this.stop(
@@ -57,9 +58,9 @@ export default class Fireflies {
       );
     else if (now >= this.ends) this.stop("Time's up.");
     else {
-      this.flies = this.flies.filter((f) => now - f.born < LIFE && !f.caught);
+      this.flies = this.flies.filter((fly) => now - fly.born < LIFE && !fly.caught);
       const { width, height } = this.size;
-      for (let n = 0; n < 1 + Math.floor(Math.random() * 2); n++) {
+      for (let count = 0; count < 1 + Math.floor(Math.random() * 2); count++) {
         this.flies.push({
           id: Math.random().toString(36).slice(2),
           x: 16 + Math.random() * (width - 40),
@@ -73,49 +74,53 @@ export default class Fireflies {
   }
 
   render(cx) {
-    const t = colors();
+    const palette = colors();
     const left =
       this.state === "playing" ? Math.max(0, Math.ceil((this.ends - Date.now()) / 1000)) : 0;
     const field = div()
       .id("field")
       .size_full()
       .relative()
-      .bg(t.canvas)
+      .bg(palette.canvas)
       .overflow_hidden()
-      .on_size_change((s, cx) => {
-        this.size = s;
+      .on_size_change((size, cx) => {
+        this.size = size;
         cx.notify();
       })
       // Grass along the bottom.
-      .child(div().absolute().left(0).bottom(0).w_full().h(18).bg(t.ansi2).opacity(0.35))
+      .child(div().absolute().left(0).bottom(0).w_full().h(18).bg(palette.ansi2).opacity(0.35))
       .children(
-        this.flies.map((f) =>
+        this.flies.map((fly) =>
           div()
-            .id(`fly-${f.id}`)
+            .id(`fly-${fly.id}`)
             .absolute()
-            .left(f.x)
-            .top(f.y)
+            .left(fly.x)
+            .top(fly.y)
             .w(14)
             .h(14)
             .flex()
             .items_center()
             .justify_center()
             .cursor_pointer()
-            .loop("top", { from: f.y, to: f.y - f.drift, period: 1400 })
-            .on_mouse_down("left", (_e, cx) => {
-              if (f.caught) return;
-              f.caught = true;
-              this.flies = this.flies.filter((x) => x !== f);
+            .loop("top", { from: fly.y, to: fly.y - fly.drift, period: 1400 })
+            .on_mouse_down("left", (_event, cx) => {
+              if (fly.caught) return;
+              fly.caught = true;
+              this.flies = this.flies.filter((other) => other !== fly);
               this.caught++;
               cx.notify();
             })
             .child(
-              div().w(6).h(6).bg(t.ansi11).loop("opacity", { from: 0.45, to: 1, period: 700 }),
+              div()
+                .w(6)
+                .h(6)
+                .bg(palette.ansi11)
+                .loop("opacity", { from: 0.45, to: 1, period: 700 }),
             ),
         ),
       )
-      .when(this.state !== "playing", (el) =>
-        el.child(
+      .when(this.state !== "playing", (element) =>
+        element.child(
           div()
             .absolute()
             .size_full()
@@ -132,17 +137,17 @@ export default class Fireflies {
             )
             .child(
               div()
-                .text_color(t.muted)
+                .text_color(palette.muted)
                 .child(this.why ?? "Click the fireflies before they fade."),
             )
-            .when(this.best > 0, (x) =>
-              x.child(div().text_color(t.muted).child(`Best: ${this.best}`)),
+            .when(this.best > 0, (element) =>
+              element.child(div().text_color(palette.muted).child(`Best: ${this.best}`)),
             )
             .child(
               button(
                 "ff-go",
                 this.state === "over" ? "Again" : "Start",
-                (_e, cx) => this.start(cx),
+                (_event, cx) => this.start(cx),
                 { primary: true },
               ),
             ),
