@@ -73,6 +73,11 @@ from the theme, so it follows whichever is picked:
 - **His balloon**, when he speaks: a pixel panel up to 420 px wide beside him on the same ledge (to
   his right when he's in the left half), never over your work, with two buttons.
 
+On a tall screen the same column stands up: here a 1080 × 1920 display with the panes split down.
+"Where you are" ends in an ellipsis to leave the meters their room, and the dock stays one row.
+
+![Felterra: Deskmate for Herdr on a tall screen](preview-tall.png)
+
 ## How it behaves
 
 Tompel decides from the agents, the time and the settings, in this order:
