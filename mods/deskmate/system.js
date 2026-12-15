@@ -151,11 +151,11 @@ export function parseRoute(text) {
  * interface's link row. Read from the right, since that row leaves its address out for some
  * interfaces.
  */
-export function parseTraffic(text, iface) {
+export function parseTraffic(text, networkInterface) {
   const row = (text ?? "")
     .split("\n")
     .map((l) => l.trim().split(/\s+/))
-    .find((r) => r[0] === iface && /^<Link#/.test(r[2] ?? ""));
+    .find((r) => r[0] === networkInterface && /^<Link#/.test(r[2] ?? ""));
   if (!row || row.length < 10) return null;
   const received = Number(row.at(-5));
   const sent = Number(row.at(-2));
@@ -163,32 +163,26 @@ export function parseTraffic(text, iface) {
 }
 
 /**
- * The network meter's next state, from the last one, what the tools said (`iface` from
- * parseRoute, `traffic` from parseTraffic) and when, in milliseconds. Speeds come from what moved
- * since the last read; the totals add it up for as long as the bar has been reading. Changing
- * networks, or counters going back (the interface came back up), skips one step instead of
- * counting a jump.
+ * The network meter's next state, from the last one, what the tools said (`networkInterface` from
+ * parseRoute, `traffic` from parseTraffic) and when, in milliseconds. Online means there's a route
+ * out; speeds come from what moved since the last read, and the totals add it up. Changing
+ * networks, counters going back (the interface came back up) or counters that couldn't be read
+ * skip a step instead of counting a jump, and the next good read starts afresh.
  */
-export function stepNetwork(last, iface, traffic, at) {
+export function stepNetwork(last, networkInterface, traffic, at) {
   const totals = { down: last?.totalDown ?? 0, up: last?.totalUp ?? 0 };
-  if (!iface || !traffic) {
-    return {
-      online: false,
-      iface: null,
-      down: 0,
-      up: 0,
-      totalDown: totals.down,
-      totalUp: totals.up,
-    };
-  }
+  const still = { down: 0, up: 0, totalDown: totals.down, totalUp: totals.up };
+  if (!networkInterface) return { online: false, networkInterface: null, ...still };
+  if (!traffic) return { online: true, networkInterface, ...still };
   const seconds = last?.at == null ? 0 : (at - last.at) / 1000;
-  const same = last?.online && last.iface === iface && seconds > 0;
+  const same =
+    last?.received !== undefined && last.networkInterface === networkInterface && seconds > 0;
   const down = same ? traffic.received - last.received : -1;
   const up = same ? traffic.sent - last.sent : -1;
   const counted = down >= 0 && up >= 0;
   return {
     online: true,
-    iface,
+    networkInterface,
     received: traffic.received,
     sent: traffic.sent,
     at,

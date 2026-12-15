@@ -61,7 +61,7 @@ reads "Sat 12 Dec", "12 Dec" or "2026-12-12", the time "1:34 PM" or "13:34". On 
 show the processor's and graphics' load, memory and storage in use, and the battery, as text ("CPU
 23%") or as small bars with the number, and the network's download and upload speeds. Their tooltips
 say more: the processor's cores, what's holding the memory and how hard macOS is working to find
-more, and how much the network has moved since the bar started. The network meter can show a kite
+more, and how much the network has moved since its speeds were last switched on. The network meter can show a kite
 instead of the speeds: online it flies, bobbing on the wind with its tail waving, and offline its
 string snaps and it falls, nose first, in rose. Offline, the speeds give way to the fallen kite too.
 The meter asks only the Mac, never a server, so a dead router or a sign-in page still counts as
@@ -109,9 +109,10 @@ doesn't hand keystrokes to mods, and this one doesn't ask. It reads agent states
 names, the branches Herdr shows on tabs, and the settings above, and sends nothing anywhere.
 
 The top bar's meters are the one place it runs programs, and only the ones you switch on: macOS's
-own `top` for the processor, `vm_stat` and `sysctl` for memory, `df` for storage and `pmset` for
-the battery. What they report stays in the window. With the meters off, as they start, it runs
-nothing.
+own `iostat` and `sysctl` for the processor, `ioreg` for the graphics, `vm_stat` and `sysctl` for
+memory, `route` and `netstat` for the network, `df` for storage and `pmset` for the battery. What
+they report stays in the window, and none of them contacts a server. With the meters off, as they
+start, it runs nothing.
 
 ## Developing
 

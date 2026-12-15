@@ -121,21 +121,25 @@ const METERS = {
     // never contacts a server, so a dead router or a sign-in page still counts as online.
     // Shown as online or offline only, it doesn't ask what moved.
     read: async (kept) => {
-      const iface = parseRoute((await exec("route", ["-n", "get", "default"])).stdout);
+      const networkInterface = parseRoute((await exec("route", ["-n", "get", "default"])).stdout);
       if (options().network === "status") {
         delete kept.network; // the speeds start again when they're shown
-        return { online: Boolean(iface), iface, status: true };
+        return { online: Boolean(networkInterface), networkInterface, status: true };
       }
       const traffic =
-        iface && parseTraffic((await exec("netstat", ["-ibn", "-I", iface])).stdout, iface);
-      kept.network = stepNetwork(kept.network, iface, traffic, Date.now());
+        networkInterface &&
+        parseTraffic(
+          (await exec("netstat", ["-ibn", "-I", networkInterface])).stdout,
+          networkInterface,
+        );
+      kept.network = stepNetwork(kept.network, networkInterface, traffic, Date.now());
       return kept.network;
     },
     tip: (r) =>
       r.online && r.status
-        ? `Online through ${r.iface}`
+        ? `Online through ${r.networkInterface}`
         : r.online
-          ? `Online through ${r.iface} · ${amount(r.totalDown)} down, ${amount(r.totalUp)} up since the bar started`
+          ? `Online through ${r.networkInterface} · ${amount(r.totalDown)} down, ${amount(r.totalUp)} up since the speeds were switched on`
           : `Offline: this Mac has no route to a network`,
   },
   storage: {
@@ -179,10 +183,10 @@ function strained(k, r) {
  * change. It sits at the slot's right edge: the room a short speed leaves goes between it and its
  * label, as in a column of figures, not after it as a gap before the next meter.
  */
-const SPEED_W = Math.ceil(measure("888 KB/s"));
+const SPEED_SLOT_WIDTH = Math.ceil(measure("888 KB/s"));
 const speedSlot = (bytes) =>
   div()
-    .min_w(SPEED_W)
+    .min_w(SPEED_SLOT_WIDTH)
     .flex()
     .justify_end()
     .child(`${amount(bytes)}/s`);
@@ -405,7 +409,9 @@ export default class TopBar {
     this.busy = {}; // meter → a read under way
     this.kept = {};
     if (checking()) return;
-    if (appWindow()?.platform === "macos") cx.timer.every(1000, (cx) => this.readMeters(cx));
+    // Checked four times a second, so a meter whose read takes its whole interval (the
+    // processor's two samples a second apart) is read again soon after, not a tick later.
+    if (appWindow()?.platform === "macos") cx.timer.every(250, (cx) => this.readMeters(cx));
     cx.timer.every(5_000, (cx) => {
       const now = new Date();
       const f = timer();
@@ -489,7 +495,8 @@ export default class TopBar {
       .child(
         div()
           .text_color(warn ? t.blocked : t.foreground)
-          .child(`${r.percent}%`),
+          // A mark as well as the rose, so a warning doesn't rest on color alone.
+          .child(warn ? `!${r.percent}%` : `${r.percent}%`),
       );
   }
 
@@ -509,9 +516,14 @@ export default class TopBar {
       .flex_none()
       .tooltip(METERS.network.tip(r));
     // The kite for online or offline: quiet while all is well, rose when it isn't. The tooltip
-    // says it in words.
+    // says it in words for the pointer, and the label for a screen reader.
     const animate = options().animations;
-    if (warn || r.status) return el.child(kite(!warn, t, animate));
+    if (warn || r.status) {
+      return el
+        .role("image")
+        .accessibility_label(warn ? "Offline" : `Online through ${r.networkInterface}`)
+        .child(kite(!warn, t, animate));
+    }
     return el
       .child(div().text_color(t.muted).child("Down"))
       .child(speedSlot(r.down))

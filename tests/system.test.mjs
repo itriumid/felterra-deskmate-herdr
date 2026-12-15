@@ -137,10 +137,10 @@ test("memory breaks down into apps, wired and compressed", () => {
     "Anonymous pages:                              300.",
     "Pages occupied by compressor:                  50.",
   ].join("\n");
-  const m = parseMemory(vm, 17_179_869_184);
-  assert.equal(m.apps, 290 * 16384);
-  assert.equal(m.wired, 100 * 16384);
-  assert.equal(m.compressed, 50 * 16384);
+  const memory = parseMemory(vm, 17_179_869_184);
+  assert.equal(memory.apps, 290 * 16384);
+  assert.equal(memory.wired, 100 * 16384);
+  assert.equal(memory.compressed, 50 * 16384);
 });
 
 test("the graphics load is the busiest processor's", () => {
@@ -168,26 +168,42 @@ test("the network reads its route and the interface's link row", () => {
 });
 
 test("network speeds and totals come from what moved between reads", () => {
-  let s = stepNetwork(undefined, "en0", { received: 1000, sent: 500 }, 0);
-  assert.equal(s.online, true);
-  assert.equal(s.down, 0); // nothing to compare with yet
-  s = stepNetwork(s, "en0", { received: 5000, sent: 1500 }, 2000);
-  assert.equal(s.down, 2000);
-  assert.equal(s.up, 500);
-  assert.equal(s.totalDown, 4000);
+  let state = stepNetwork(undefined, "en0", { received: 1000, sent: 500 }, 0);
+  assert.equal(state.online, true);
+  assert.equal(state.down, 0); // nothing to compare with yet
+  state = stepNetwork(state, "en0", { received: 5000, sent: 1500 }, 2000);
+  assert.equal(state.down, 2000);
+  assert.equal(state.up, 500);
+  assert.equal(state.totalDown, 4000);
   // A new network skips one step, and keeps the totals.
-  s = stepNetwork(s, "en5", { received: 90, sent: 10 }, 3000);
-  assert.equal(s.down, 0);
-  assert.equal(s.totalDown, 4000);
+  state = stepNetwork(state, "en5", { received: 90, sent: 10 }, 3000);
+  assert.equal(state.down, 0);
+  assert.equal(state.totalDown, 4000);
   // Offline keeps the totals too.
-  s = stepNetwork(s, null, null, 4000);
-  assert.equal(s.online, false);
-  assert.equal(s.totalUp, 1000);
+  state = stepNetwork(state, null, null, 4000);
+  assert.equal(state.online, false);
+  assert.equal(state.totalUp, 1000);
   // Counters going back (the interface reset) count nothing.
-  s = stepNetwork(s, "en5", { received: 100, sent: 20 }, 5000);
-  s = stepNetwork(s, "en5", { received: 50, sent: 30 }, 6000);
-  assert.equal(s.down, 0);
-  assert.equal(s.totalDown, 4000);
+  state = stepNetwork(state, "en5", { received: 100, sent: 20 }, 5000);
+  state = stepNetwork(state, "en5", { received: 50, sent: 30 }, 6000);
+  assert.equal(state.down, 0);
+  assert.equal(state.totalDown, 4000);
+});
+
+test("a route with no counters to read is still online", () => {
+  let state = stepNetwork(undefined, "en0", { received: 1000, sent: 500 }, 0);
+  state = stepNetwork(state, "en0", { received: 3000, sent: 900 }, 1000);
+  state = stepNetwork(state, "en0", null, 2000);
+  assert.equal(state.online, true);
+  assert.equal(state.networkInterface, "en0");
+  assert.equal(state.down, 0);
+  assert.equal(state.totalDown, 2000);
+  // The next good read starts afresh rather than counting across the gap.
+  state = stepNetwork(state, "en0", { received: 9000, sent: 1000 }, 3000);
+  assert.equal(state.down, 0);
+  assert.equal(state.totalDown, 2000);
+  state = stepNetwork(state, "en0", { received: 10000, sent: 1100 }, 4000);
+  assert.equal(state.down, 1000);
 });
 
 test("amounts keep one decimal only under 10", () => {
