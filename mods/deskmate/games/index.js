@@ -6,8 +6,16 @@ import Fireflies from "./fireflies.js";
 import Hop from "./hop.js";
 import Market from "./market.js";
 import Machine from "./machine.js";
+import Harvest from "./harvest.js";
 
-const GAMES = { peat: Peat, fireflies: Fireflies, hop: Hop, market: Market, machine: Machine };
+const GAMES = {
+  peat: Peat,
+  fireflies: Fireflies,
+  hop: Hop,
+  market: Market,
+  harvest: Harvest,
+  machine: Machine,
+};
 
 export default class Game {
   init(properties, cx) {

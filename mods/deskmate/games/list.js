@@ -26,6 +26,12 @@ export const GAMES = {
     width: 610,
     height: 500,
   },
+  harvest: {
+    title: "Harvest Watch",
+    blurb: "Type the words to shoo the pests off the rice before they reach the granary.",
+    width: 520,
+    height: 420,
+  },
   machine: {
     title: "The Elder's Machine",
     blurb: "The Elder's pinball table, with the Great Tiger as a bumper.",
