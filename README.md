@@ -69,7 +69,7 @@ online. The meters start switched off; the processor, graphics, memory and netwo
 2, 5 or 15 seconds, storage and the battery once a minute, and only while the window is on screen. A
 meter nearly full, memory under pressure, no network, or a battery at 20% off the charger turns
 rose. The kite, the meter bars sliding to each new reading, a charging battery and a running focus
-timer are animated; switch off Top bar: animations and they all hold still.
+timer can be animated; they hold still until you switch on Top bar: animations.
 
 It works on tall screens as well as wide ones: the dock keeps to one row, the names shorten, and
 the spaces and tabs that don't fit wait behind a "more" tile. The panes follow Herdr's own layout.

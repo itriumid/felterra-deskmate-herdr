@@ -202,8 +202,8 @@
     "animations": {
       "kind": "switch",
       "label": "Top bar: animations",
-      "description": "The network's kite flying, falling and rising, meter bars sliding, a charging battery and a running focus timer pulsing. Off, everything stays and holds still.",
-      "default": true
+      "description": "The network's kite flying, falling and rising, meter bars sliding, a charging battery and a running focus timer pulsing. Off, as it starts, everything stays and holds still.",
+      "default": false
     },
     "meters": {
       "kind": "choice",

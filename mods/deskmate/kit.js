@@ -65,7 +65,9 @@ export function options() {
     show_battery: o.show_battery ?? false,
     meters: o.meters ?? "text",
     refresh: o.refresh ?? "5",
-    animations: o.animations ?? true,
+    // Off unless asked for: Herdr doesn't pass on the system's reduced-motion setting, so motion
+    // waits for someone to want it.
+    animations: o.animations ?? false,
   };
 }
 export const dark = () => Boolean(settings()?.dark);
