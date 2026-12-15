@@ -60,7 +60,7 @@ are, the agent board, the focus timer, the light and dark switch, the date and t
 reads "Sat 12 Dec", "12 Dec" or "2026-12-12", the time "1:34 PM" or "13:34". On a Mac it can also
 show the processor's load, memory and storage in use, and the battery, as text ("CPU 23%") or as
 small bars with the number. Those four start switched off; the processor and memory refresh every
-2, 5 or 15 seconds, storage and the battery once a minute, and only while the window is on screen.
+1, 2, 5 or 15 seconds, storage and the battery once a minute, and only while the window is on screen.
 A meter nearly full, or a battery at 20% off the charger, turns rose.
 
 It works on tall screens as well as wide ones: the dock keeps to one row, the names shorten, and

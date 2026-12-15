@@ -82,10 +82,10 @@ test("memory used counts app memory, wired memory and the compressor", () => {
   assert.equal(parseMemory("nonsense", 17_179_869_184), null);
 });
 
-test("the processors' load comes from the last sample", () => {
-  const top =
-    "CPU usage: 3.40% user, 9.52% sys, 87.7% idle \nCPU usage: 4.48% user, 3.20% sys, 92.31% idle \n";
-  assert.deepEqual(parseCpu(top), { percent: 8 });
+test("the processors' load comes from iostat's last sample", () => {
+  const iostat =
+    "      cpu    load average\n us sy id   1m   5m   15m\n 14  7 78  2.12 4.38 5.33\n  4  4 93  2.12 4.38 5.33\n";
+  assert.deepEqual(parseCpu(iostat), { percent: 7 });
   assert.equal(parseCpu(""), null);
 });
 

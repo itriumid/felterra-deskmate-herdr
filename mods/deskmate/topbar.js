@@ -49,7 +49,9 @@ const METERS = {
     fast: true,
     // Two samples a second apart: the first counts from boot.
     read: async () =>
-      parseCpu((await exec("top", ["-l", "2", "-n", "0", "-s", "1"], { timeout: 10_000 })).stdout),
+      parseCpu(
+        (await exec("iostat", ["-n", "0", "-c", "2", "-w", "1"], { timeout: 10_000 })).stdout,
+      ),
     tip: (r) => `The processors are ${r.percent}% busy`,
   },
   memory: {

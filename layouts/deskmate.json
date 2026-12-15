@@ -157,7 +157,7 @@
     "show_cpu": {
       "kind": "switch",
       "label": "Top bar: processor load",
-      "description": "Runs macOS's top every refresh to read it. macOS only.",
+      "description": "Runs macOS's iostat every refresh to read it. macOS only.",
       "default": false
     },
     "show_memory": {
@@ -193,6 +193,7 @@
       "description": "Processor load and memory. Storage and battery refresh once a minute.",
       "default": "5",
       "choices": [
+        { "value": "1", "label": "1 second" },
         { "value": "2", "label": "2 seconds" },
         { "value": "5", "label": "5 seconds" },
         { "value": "15", "label": "15 seconds" }

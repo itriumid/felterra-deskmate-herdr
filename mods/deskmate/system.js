@@ -1,5 +1,5 @@
 // The top bar's clock, date and meters, worked out from text only: the output of macOS's own
-// tools (pmset, vm_stat, top, df) and a Date. Nothing here runs a program or touches the
+// tools (pmset, vm_stat, iostat, df) and a Date. Nothing here runs a program or touches the
 // screen, so tests can run it directly (tests/system.test.mjs). topbar.js runs the tools, and
 // only for the meters the person switched on.
 
@@ -70,13 +70,14 @@ export function parseMemory(text, total) {
 }
 
 /**
- * `top -l 2 -n 0 -s 1`: the processors' busy share over the second sample, as a percent. The
- * first sample counts from boot, so the last "CPU usage" line is the one that's current.
+ * `iostat -n 0 -c 2 -w 1`: the processors' busy share over the second sample, as a percent. The
+ * first sample counts from boot, so the last row is the one that's current. iostat reads the
+ * kernel's counters and nothing else, where top walks every process to report the same number.
  */
 export function parseCpu(text) {
-  const lines = (text ?? "").split("\n").filter((l) => l.startsWith("CPU usage"));
-  const idle = Number(/([\d.]+)% idle/.exec(lines.at(-1) ?? "")?.[1]);
-  return Number.isNaN(idle) ? null : { percent: Math.round(100 - idle) };
+  const rows = (text ?? "").split("\n").filter((l) => /^\s*\d+\s+\d+\s+\d+\s/.test(l));
+  const idle = Number(rows.at(-1)?.trim().split(/\s+/)[2]);
+  return Number.isNaN(idle) ? null : { percent: Math.max(0, Math.min(100, 100 - idle)) };
 }
 
 /**
