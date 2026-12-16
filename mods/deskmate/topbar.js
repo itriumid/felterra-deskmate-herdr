@@ -416,7 +416,9 @@ export default class TopBar {
     if (checking()) return;
     // Checked four times a second, so a meter whose read takes its whole interval (the
     // processor's two samples a second apart) is read again soon after, not a tick later.
-    if (appWindow()?.platform === "macos") cx.timer.every(250, (cx) => this.readMeters(cx));
+    // Started whatever the platform: the window may not exist yet when Herdr starts the mod,
+    // so `readMeters` asks which platform it's on at each tick.
+    cx.timer.every(250, (cx) => this.readMeters(cx));
     cx.timer.every(5_000, (cx) => {
       const now = new Date();
       const focus = timer();
@@ -430,9 +432,10 @@ export default class TopBar {
     });
   }
 
-  /** Reads the meters that are switched on and due, while the window is on screen. */
+  /** Reads the meters that are switched on and due, on macOS while the window is on screen. */
   readMeters(cx) {
-    if (appWindow()?.visible === false) return;
+    const windowState = appWindow();
+    if (windowState?.platform !== "macos" || !windowState.visible) return;
     const preferences = options();
     const now = Date.now();
     for (const [name, definition] of Object.entries(METERS)) {
