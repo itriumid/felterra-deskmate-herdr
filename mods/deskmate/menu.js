@@ -1,5 +1,6 @@
 // A popup menu: a list of items, each doing one thing (`act`): run a command, set shared state,
 // open an overlay, start the focus timer, or close a tab or space. Separators are { separator: true }.
+// An item can have a second line about it (`detail`) and a word at its right edge (`aside`).
 // Opened with openOverlay({ props: { role: "menu", items } }); closes itself after a choice. It
 // takes the keyboard when it opens: Up and Down move, Enter chooses, Escape (Herdr's) closes. The
 // pointer moves the same row, so there's only ever one.
@@ -49,15 +50,17 @@ export default class Menu {
             : (position + step + choosable.length) % choosable.length
         ];
     };
-    const width = Math.max(200, ...items.map((item) => Math.ceil(measure(item.label ?? "") + 32)));
+    const wide = ({ label, detail, aside }) =>
+      Math.max(measure(label) + (aside ? measure(aside) + 24 : 0), measure(detail));
+    const width = Math.max(200, ...items.map((item) => Math.ceil(wide(item) + 32)));
     const rows = items.map((item, index) =>
       item.separator
         ? div().h(2).my(3).mx(4).bg(palette.border)
         : div()
             .id(`item-${index}`)
             .role("menu_item")
-            .accessibility_label(item.label)
-            .h(26)
+            .accessibility_label([item.label, item.detail, item.aside].filter(Boolean).join(". "))
+            .h(item.detail ? 46 : 26)
             .px(8)
             .flex()
             .items_center()
@@ -78,7 +81,21 @@ export default class Menu {
               cx.notify();
             })
             .on_click(() => choose(item))
-            .child(item.label),
+            .child(
+              div()
+                .flex_1()
+                .child(item.label)
+                .when(Boolean(item.detail), (element) =>
+                  element.child(
+                    div()
+                      .text_color(index === this.at ? palette.accent_foreground : palette.muted)
+                      .child(item.detail),
+                  ),
+                ),
+            )
+            .when(Boolean(item.aside), (element) =>
+              element.items_start().child(div().flex_none().child(item.aside)),
+            ),
     );
     const keys = (event, cx) => {
       if (event.keystroke === "down") move(1);

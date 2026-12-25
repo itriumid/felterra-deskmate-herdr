@@ -266,13 +266,6 @@ export function note(text, kind = "info") {
 export const quiet = () => shared("deskmate.quiet") === true;
 export const setQuiet = (on) => setShared("deskmate.quiet", on);
 
-/** The games, as menu items. */
-export const gameItems = () =>
-  Object.entries(GAMES).map(([game, definition]) => ({
-    label: definition.title,
-    act: { overlay: gameWindow(game) },
-  }));
-
 /** The best score in a game (in Market Day, the days won), kept across restarts. 0 before one. */
 export const best = (game) => shared("deskmate.best")?.[game] ?? 0;
 /** Keeps `score` if it beats the game's best; returns whether it did. */
@@ -287,3 +280,14 @@ export const timer = () => shared("deskmate.timer") ?? null;
 export const startTimer = (minutes) =>
   setShared("deskmate.timer", { ends: Date.now() + minutes * 60_000, minutes });
 export const stopTimer = () => setShared("deskmate.timer", null);
+/** The games, as menu items; `full` adds what each is about and your best. */
+export const gameItems = (full = false) =>
+  Object.entries(GAMES).map(([game, definition]) => ({
+    label: definition.title,
+    act: { overlay: gameWindow(game) },
+    ...(full && {
+      detail: definition.blurb,
+      aside: best(game) ? (game === "market" ? `${best(game)} won` : `Best ${best(game)}`) : "",
+    }),
+  }));
+
