@@ -25,6 +25,17 @@ export function formatDate(date, style = "weekday") {
   return style === "short" ? short : `${DAYS[date.getDay()]} ${short}`;
 }
 
+/** The day of `at` as seen from `now`: "Today", "Yesterday", or its date. */
+export function dayName(at, now, style = "weekday") {
+  const midnight = (date) => new Date(date.getFullYear(), date.getMonth(), date.getDate());
+  // Rounded, as a day with a clock change in it is an hour longer or shorter.
+  const days = Math.round((midnight(now) - midnight(at)) / 86_400_000);
+  return days === 0 ? "Today" : days === 1 ? "Yesterday" : formatDate(at, style);
+}
+
+/** Whether macOS's "Reduce motion" is on, from `defaults read … ReduceMotionEnabled`. */
+export const parseReduceMotion = (output) => String(output ?? "").trim() === "1";
+
 /** Whole percent of `part` in `whole`, from 0 to 100. */
 const percent = (part, whole) => Math.max(0, Math.min(100, Math.round((part / whole) * 100)));
 

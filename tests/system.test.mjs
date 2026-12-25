@@ -4,6 +4,8 @@ import assert from "node:assert/strict";
 import {
   formatClock,
   formatDate,
+  dayName,
+  parseReduceMotion,
   size,
   parseBattery,
   describeBattery,
@@ -35,6 +37,20 @@ test("the date reads with the weekday, short, or year first", () => {
   assert.equal(formatDate(AFTERNOON), "Sat 12 Dec");
   assert.equal(formatDate(AFTERNOON, "short"), "12 Dec");
   assert.equal(formatDate(MORNING, "iso"), "2026-01-05");
+});
+
+test("a note's day is today, yesterday or a date", () => {
+  assert.equal(dayName(new Date(2026, 11, 12, 0, 1), AFTERNOON), "Today");
+  assert.equal(dayName(new Date(2026, 11, 11, 23, 59), AFTERNOON), "Yesterday");
+  assert.equal(dayName(new Date(2026, 11, 10, 13, 4), AFTERNOON), "Thu 10 Dec");
+  assert.equal(dayName(new Date(2026, 11, 31, 22, 0), new Date(2027, 0, 1, 1, 0)), "Yesterday");
+  assert.equal(dayName(MORNING, AFTERNOON, "iso"), "2026-01-05");
+});
+
+test("reduced motion is on only when macOS says so", () => {
+  assert.equal(parseReduceMotion("1\n"), true);
+  assert.equal(parseReduceMotion("0\n"), false);
+  assert.equal(parseReduceMotion(""), false);
 });
 
 test("sizes keep one decimal only under 10 GB", () => {

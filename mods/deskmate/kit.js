@@ -255,11 +255,14 @@ export function sound(name) {
   if (options().sounds) playSound(`${ASSETS}/sounds/${name}.mp3`);
 }
 
-/** Tompel's notes: what he noticed, newest first, kept across restarts (at most 50). */
+/**
+ * Tompel's notes: what he noticed, newest first, kept across restarts (at most 50). One about an
+ * agent keeps the agent's terminal, so the note can take you there.
+ */
 export const notes = () => shared("deskmate.notes") ?? [];
-export function note(text, kind = "info") {
-  const list = [{ text, kind, at: Date.now() }, ...notes()].slice(0, 50);
-  setShared("deskmate.notes", list);
+export function note(text, kind = "info", agent = null) {
+  const entry = { text, kind, at: Date.now(), terminal: agent?.address ?? null };
+  setShared("deskmate.notes", [entry, ...notes()].slice(0, 50));
 }
 
 /** Do not disturb: Tompel curls up and only takes notes. */
@@ -272,6 +275,15 @@ export const best = (game) => shared("deskmate.best")?.[game] ?? 0;
 export function keepBest(game, score) {
   if (score <= best(game)) return false;
   setShared("deskmate.best", { ...shared("deskmate.best"), [game]: score });
+/** The overlay that opens them. */
+export const NOTES_WINDOW = {
+  mod: "deskmate",
+  props: { role: "notes" },
+  kind: "window",
+  key: "deskmate-notes",
+  width: 460,
+  height: 380,
+};
   return true;
 }
 

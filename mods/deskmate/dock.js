@@ -247,7 +247,7 @@ export default class Dock {
 
     // What changed since the last look: notes, sounds, and the "for everything" balloons.
     for (const change of changes(this.before, list)) {
-      note(change.text, change.kind);
+      note(change.text, change.kind, change.agent);
       if (preferences.balloons === "always" && !quiet()) this.say(cx, change.text, 5000);
     }
     this.before = list;
@@ -305,7 +305,7 @@ export default class Dock {
     if (state.level >= 1 && state.agent && !this.meowed.has(key(state.agent))) {
       this.meowed.add(key(state.agent));
       sound("meow");
-      note(line(state.agent, 1), "blocked");
+      note(line(state.agent, 1), "blocked", state.agent);
     }
 
     // Where he's going: the middle of a tile, or the far corner.
