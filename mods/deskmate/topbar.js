@@ -663,7 +663,7 @@ export default class TopBar {
               props: {
                 role: "menu",
                 items: [
-                  { label: "New space…", act: { run: ["space.new", {}] } },
+                  { label: "New space", act: { run: ["space.new", {}] } },
                   { label: "New tab", act: { run: ["tab.new", {}] } },
                   { separator: true },
                   ...gameItems(),

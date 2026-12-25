@@ -1,7 +1,7 @@
-// The dock: the desk's bottom edge. Spaces are tiles (name, their agents' state), then the shown
-// space's tabs (name, branch, state), then a + for a new tab. Tompel lives on top of the tiles
-// and walks to whatever needs you (tompel.js decides; this draws). His speech balloon sits beside
-// him on the same ledge, so it never covers your work.
+// The dock: the desk's bottom edge. Spaces are tiles (name, their agents' state), then a + for a
+// new space, the shown space's tabs (name, branch, state), and a + for a new tab. Tompel lives on
+// top of the tiles and walks to whatever needs you (tompel.js decides; this draws). His speech
+// balloon sits beside him on the same ledge, so it never covers your work.
 //
 // Tiles are laid out here to the pixel (kit.measure), not by flexbox, so the dock knows where
 // every tile's middle is and Tompel can walk to it. They keep to one row, the one Tompel sits
@@ -50,8 +50,8 @@ import { decide, changes, line, key, withSince, pick, ANTICS, PETS } from "./tom
 const TILE_HEIGHT = 30;
 
 /**
- * The right-click menu on a space or tab tile: rename (Herdr asks for the name) or close (Tompel
- * asks first, as for a pane).
+ * The right-click menu on a space or tab tile: a new one, rename (Herdr asks for the name) or close
+ * (Tompel asks first, as for a pane).
  */
 const tileMenu = (items) =>
   openOverlay({
@@ -151,17 +151,26 @@ export default class Dock {
       ...tabs.map((tab) => tabTile(tab, tabName, narrow ? 0 : 165)),
     ];
     const room = width - PAD * 2 - 150; // leave room for the games and notes buttons
-    const newTab = { kind: "new", id: "new-tab", name: "+", width: 30 };
+    // One + after the spaces and one after the tabs. Side by side in one row they'd look the
+    // same, so each says what it makes, unless the screen is narrow.
+    const newTile = (id, what, command) => {
+      const name = narrow ? "+" : `+ ${what}`;
+      const width = Math.max(TILE_HEIGHT, Math.ceil(measure(name) + 16));
+      return { kind: "new", id, name, command, tip: `New ${what.toLowerCase()}`, width };
+    };
+    const newSpace = newTile("new-space", "Space", "space.new");
+    const newTab = newTile("new-tab", "Tab", "tab.new");
+    const newWidth = newSpace.width + GAP + newTab.width;
     const span = (some) => some.reduce((sum, tile) => sum + tile.width + GAP, 0);
     let row = tiles;
-    if (span(tiles) + newTab.width > room) {
+    if (span(tiles) + newWidth > room) {
       // Too many for one row. The tiles that must stay (the shown space and tab, and where
       // Tompel is headed) go first, their names shortened until they fit beside "more" and
-      // the + tile; then the rest in order while there's room.
+      // the + tiles; then the rest in order while there's room.
       const must = (tile) =>
         tile.kind === "space" ? tile.space.active || tile.space.id === want : tile.tab.active;
       const moreWidth = Math.ceil(measure(`${tiles.length} more`) + 16);
-      const budget = room - newTab.width - moreWidth - GAP;
+      const budget = room - newWidth - moreWidth - GAP;
       let kept = tiles.filter(must);
       for (let squeeze = 0.9; span(kept) > budget && squeeze > 0.15; squeeze -= 0.1) {
         kept = kept.map((tile) =>
@@ -184,7 +193,8 @@ export default class Dock {
         row.push({ kind: "more", id: "more", name, hidden, width: Math.ceil(measure(name) + 16) });
       }
     }
-    row = [...row, newTab];
+    const isSpace = (tile) => tile.kind === "space";
+    row = [...row.filter(isSpace), newSpace, ...row.filter((tile) => !isSpace(tile)), newTab];
     let x = PAD;
     for (const tile of row) {
       tile.x = x;
@@ -327,19 +337,19 @@ export default class Dock {
       .items_center()
       .cursor_pointer();
     if (tile.kind === "new") {
-      return panel(div().size_full().flex().items_center().justify_center().child("+"), {
+      return panel(div().size_full().flex().items_center().justify_center().child(tile.name), {
         shadow: 2,
         background: palette.raised,
       })
-        .id("tile-new")
+        .id(`tile-${tile.id}`)
         .absolute()
         .left(tile.x)
         .top(top)
         .w(tile.width)
         .h(TILE_HEIGHT)
         .cursor_pointer()
-        .tooltip("New tab")
-        .on_click(() => run("tab.new", {}));
+        .tooltip(tile.tip)
+        .on_click(() => run(tile.command, {}));
     }
     if (tile.kind === "more") {
       const items = tile.hidden.map((entry) =>
@@ -381,6 +391,8 @@ export default class Dock {
         .on_mouse_down("right", (_event, cx) => {
           cx.stop_propagation();
           tileMenu([
+            { label: "New tab", act: { run: ["tab.new", {}] } },
+            { separator: true },
             { label: "Rename tab…", act: { run: ["tab.rename", { id: tile.tab.id }] } },
             { separator: true },
             { label: "Close tab", act: { close: ["tab", tile.tab.id] } },
@@ -430,6 +442,8 @@ export default class Dock {
       .on_mouse_down("right", (_event, cx) => {
         cx.stop_propagation();
         tileMenu([
+          { label: "New space", act: { run: ["space.new", {}] } },
+          { separator: true },
           { label: "Rename space…", act: { run: ["space.rename", { id: space.id }] } },
           { separator: true },
           { label: "Close space", act: { close: ["space", space.id] } },

@@ -61,15 +61,16 @@ from the theme, so it follows whichever is picked:
 - **The dock** (128 px; 112 or 148 by the size option, on `canvas`): a 2 px `border` ledge, and on
   it one row of 30 px tiles, 6 px apart, from 10 px in. First the spaces, each a pixel panel (2 px
   outline, a 1 px highlight inside its top edge, a hard 2 px shadow down and right): its status
-  glyph and its name. The shown space is `accent` pink with `accent_foreground` text. Then the shown
-  space's tabs, flat: glyph, name and branch (`muted`; the branch of the tab's focused pane, else of
-  its first pane that has one, left out when it matches the name), the active one on `selected` with
-  a 2 px pink underline. A tab Herdr only numbered ("3") is shown by the folder of its focused pane,
-  else its first pane's ("felterra-deskmate-herdr", "~" for home), following it as you move about; a
-  tab you named keeps its name. Then a "+" tile. What doesn't fit goes behind an "N more" tile; on a
-  window under 900 px the names shorten first and branches go. At the right end, "Games" and "Notes"
-  buttons (64 px each). Tompel sits on the ledge above the tiles, 76 px tall (57 or 95 by the size
-  option), facing left unless he walked right.
+  glyph and its name. The shown space is `accent` pink with `accent_foreground` text. Then a "+
+  Space" tile, which makes a space. Then the shown space's tabs, flat: glyph, name and branch
+  (`muted`; the branch of the tab's focused pane, else of its first pane that has one, left out when
+  it matches the name), the active one on `selected` with a 2 px pink underline. A tab Herdr only
+  numbered ("3") is shown by the folder of its focused pane, else its first pane's
+  ("felterra-deskmate-herdr", "~" for home), following it as you move about; a tab you named keeps
+  its name. Then a "+ Tab" tile. What doesn't fit goes behind an "N more" tile; on a window under
+  900 px the names shorten first, branches go, and both new tiles are only a "+". At the right end,
+  "Games" and "Notes" buttons (64 px each). Tompel sits on the ledge above the tiles, 76 px tall (57
+  or 95 by the size option), facing left unless he walked right.
 - **His balloon**, when he speaks: a pixel panel up to 420 px wide beside him on the same ledge (to
   his right when he's in the left half), never over your work, with two buttons.
 
@@ -130,7 +131,8 @@ he walks. He never does anything to your work on his own.
 - **Focus**: 15, 25 or 50 minutes, from his menu. When it rings he chirps, yawns, notes it, and his
   balloon says to stretch, drink some water and look out a window, with "Taking a break" and "5 more
   minutes".
-- **Tiles**: click to show; double-click to rename; right-click to rename or close. "+" opens a tab.
+- **Tiles**: click to show; double-click to rename; right-click for a new one, to rename or to
+  close. "+ Space" makes a space and "+ Tab" a tab in the shown one.
 - **Closing**: with "asks before" on "Ending a program" (the default), closing a pane, tab or space
   where a program still runs opens Tompel's confirmation (his picture, "Close claude?", "It's still
   running in ~/app. Closing ends it."); "Any close" always asks; "Nothing" never does. After a close
