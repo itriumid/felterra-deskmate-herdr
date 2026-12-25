@@ -163,6 +163,13 @@ export function decide({ agents, spaces, quiet, options, now, dismissed = [] }) 
   return { spot: shown, pose: "sleep", agent: null, level: 0, balloon: false, pace: 0 };
 }
 
+/** What he's doing, in words, for someone who can't see him. */
+export function doing(state) {
+  if (state.agent) return `Tompel: ${line(state.agent, state.level)}`;
+  if (state.pose === "knit") return "Tompel, knitting while agents work";
+  return state.pose === "sleep" ? "Tompel, asleep" : "Tompel, sitting by your space";
+}
+
 /** What changed between two agent lists that's worth a line in Tompel's notes. */
 export function changes(before, after) {
   const was = new Map(before.map((agent) => [agent.address, agent.status]));

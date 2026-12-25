@@ -26,6 +26,8 @@ export function gameFrame(name, status, content) {
     .child(
       div()
         .id("game-close")
+        .role("button")
+        .accessibility_label("Close")
         .w(28)
         .h_full()
         .flex()

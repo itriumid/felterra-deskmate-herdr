@@ -166,6 +166,8 @@ export default class PaneBar {
             BUTTONS.map(([action, tip]) =>
               div()
                 .id(`pb-${action}`)
+                .role("button")
+                .accessibility_label(tip)
                 .w(22)
                 .h_full()
                 .flex()

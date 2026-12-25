@@ -37,17 +37,16 @@ import {
   timer,
   options,
   measure,
-} from "./kit.js";
   moving,
   sprite,
   accentLine,
+  NOTES_WINDOW,
 } from "./kit.js";
 import { SUN, MOON } from "./art.js";
-  NOTES_WINDOW,
 import {
+  parseReduceMotion,
   parseBattery,
   describeBattery,
-  parseReduceMotion,
   batteryLow,
   parseMemory,
   parseMemoryPressure,
@@ -179,10 +178,10 @@ const METERS = {
   },
 };
 const SLOW = 60_000;
-/**
- * A reading worth noticing: a meter nearly full, a battery nearly empty and not charging, memory
 /** How often macOS is asked whether it's set to reduce motion, while animations are on. */
 const MOTION_EVERY = 10_000;
+/**
+ * A reading worth noticing: a meter nearly full, a battery nearly empty and not charging, memory
  * under pressure (macOS fills memory with cache on purpose, so how much is used says little), or
  * no network.
  */
@@ -204,6 +203,20 @@ const speedSlot = (bytes) =>
     .flex()
     .justify_end()
     .child(`${amount(bytes)}/s`);
+
+/**
+ * A meter's number in a slot wide enough for any, at the slot's right edge like a speed: "9%"
+ * turning into "!100%" moves nothing else on the bar.
+ */
+const NUMBER_SLOT_WIDTH = Math.ceil(measure("!100%"));
+const CHARGE_SLOT_WIDTH = Math.ceil(measure("100%")); // a full battery is no warning
+/** `text` in as much room as it takes with its widest digits, so a "1" doesn't shift the bar. */
+const steady = (text) =>
+  div()
+    .min_w(Math.ceil(measure(text.replace(/\d/g, "0"))))
+    .flex()
+    .justify_end()
+    .child(text);
 
 /**
  * The network's kite, drawn in 2 px cells on a 12 by 14 grid, since the font has no symbol for
@@ -505,22 +518,6 @@ export default class TopBar {
     });
   }
 
-  /** Reads the meters that are switched on and due, on macOS while the window is on screen. */
-  readMeters(cx) {
-    const windowState = appWindow();
-    if (windowState?.platform !== "macos" || !windowState.visible) return;
-    const preferences = options();
-    const now = Date.now();
-    for (const [name, definition] of Object.entries(METERS)) {
-      if (!preferences[definition.option]) {
-        if (name === "network") delete this.kept.network; // its totals start again when back on
-        if (this.readings[name] !== undefined) {
-          delete this.readings[name];
-          this.next[name] = 0;
-          cx.notify();
-        }
-        continue;
-      }
   /** Asks macOS whether it's set to reduce motion, and tells the rest of Deskmate if it changed. */
   readMotion(cx, now) {
     if (this.busy.motion || now < (this.next.motion ?? 0)) return;
@@ -537,13 +534,29 @@ export default class TopBar {
     });
   }
 
+  /** Reads the meters that are switched on and due, on macOS while the window is on screen. */
+  readMeters(cx) {
+    const windowState = appWindow();
+    if (windowState?.platform !== "macos" || !windowState.visible) return;
+    const preferences = options();
+    const now = Date.now();
+    if (preferences.animations) this.readMotion(cx, now);
+    for (const [name, definition] of Object.entries(METERS)) {
+      if (!preferences[definition.option]) {
+        if (name === "network") delete this.kept.network; // its totals start again when back on
+        if (this.readings[name] !== undefined) {
+          delete this.readings[name];
+          this.next[name] = 0;
+          cx.notify();
+        }
+        continue;
+      }
       if (this.busy[name] || now < (this.next[name] ?? 0)) continue;
       this.busy[name] = true;
       this.next[name] =
         now + (definition.fast ? Number(preferences.refresh) * 1000 : (definition.every ?? SLOW));
       cx.spawn(async (cx) => {
         try {
-    if (preferences.animations) this.readMotion(cx, now);
           this.readings[name] = await definition.read(this.kept);
         } catch {
           this.readings[name] = null; // the tool is missing or failed: the meter stays hidden
@@ -584,26 +597,44 @@ export default class TopBar {
             element.loop("opacity", { from: 0.45, to: 1, period: 1600 }),
           ),
       );
-    return div()
-      .id(`meter-${name}`)
-      .h_full()
-      .px(8)
-      .flex()
-      .items_center()
-      .gap(5)
-      .flex_none()
-      .tooltip(definition.tip(reading))
-      .when(battery && Boolean(BATTERY_MARKS[reading.state]), (element) =>
-        element.child(batteryMark(reading.state, palette, animate && filling)),
-      )
-      .child(div().text_color(palette.muted).child(label))
-      .when(bars, (element) => element.child(bar))
-      .child(
-        div()
-          .text_color(warn ? palette.blocked : palette.foreground)
-          // A mark as well as the rose, so a warning doesn't rest on color alone.
-          .child(warn ? `!${reading.percent}%` : `${reading.percent}%`),
-      );
+    return (
+      div()
+        .id(`meter-${name}`)
+        .role("meter")
+        .accessibility_label(`${label} ${reading.percent}%${warn ? ", needs a look" : ""}`)
+        .h_full()
+        .px(8)
+        .flex()
+        .items_center()
+        .gap(5)
+        .flex_none()
+        .tooltip(definition.tip(reading))
+        .when(battery && Boolean(BATTERY_MARKS[reading.state]), (element) =>
+          element.child(batteryMark(reading.state, palette, animate && filling)),
+        )
+        .child(div().text_color(palette.muted).child(label))
+        .when(bars && !battery, (element) => element.child(bar))
+        // The battery's bar is a battery: it has a nub at its end.
+        .when(bars && battery, (element) =>
+          element.child(
+            div()
+              .flex()
+              .flex_none()
+              .items_center()
+              .child(bar)
+              .child(div().w(2).h(4).bg(palette.muted)),
+          ),
+        )
+        .child(
+          div()
+            .min_w(battery ? CHARGE_SLOT_WIDTH : NUMBER_SLOT_WIDTH)
+            .flex()
+            .justify_end()
+            .text_color(warn ? palette.blocked : palette.foreground)
+            // A mark as well as the rose, so a warning doesn't rest on color alone.
+            .child(warn ? `!${reading.percent}%` : `${reading.percent}%`),
+        )
+    );
   }
 
   /**
@@ -631,16 +662,23 @@ export default class TopBar {
         .child(kite(!warn, palette, animate));
     }
     return element
+      .role("meter")
+      .accessibility_label(
+        `Network: ${amount(reading.down)} a second down, ${amount(reading.up)} up`,
+      )
       .child(div().text_color(palette.muted).child("Down"))
       .child(speedSlot(reading.down))
       .child(div().text_color(palette.muted).child("Up"))
       .child(speedSlot(reading.up));
   }
 
-  item(id, content, onClick, tip) {
+  /** A part of the bar that does something. `label` is what a screen reader calls it. */
+  item(id, label, content, onClick, tip) {
     const palette = colors();
     return div()
       .id(id)
+      .role("button")
+      .accessibility_label(label)
       .h_full()
       .px(8)
       .flex()
@@ -692,7 +730,8 @@ export default class TopBar {
                 )
             : div(),
         )
-        .child(div().child(focus.ends ? `Focus ${left}m` : "Break time"))
+        .when(Boolean(focus.ends), (element) => element.child("Focus").child(steady(`${left}m`)))
+        .when(!focus.ends, (element) => element.child("Break time"))
     );
   }
 
@@ -718,6 +757,7 @@ export default class TopBar {
       .map(([status, count, word]) =>
         this.item(
           `board-${status}`,
+          `${count} ${word}`,
           [statusDot(status), div().child(`${count} ${word}`)],
           () => next(status),
           `Go to the next one that's ${status === "blocked" ? "waiting" : status}`,
@@ -749,7 +789,8 @@ export default class TopBar {
       .child(
         this.item(
           "menu",
-          [div().text_color(palette.accent).child("•"), div().child("Deskmate")],
+          "Deskmate's menu",
+          [div().text_color(accentLine()).child("•"), div().child("Deskmate")],
           () =>
             openOverlay({
               mod: "deskmate",
@@ -766,16 +807,7 @@ export default class TopBar {
                   { separator: true },
                   {
                     label: "Tompel's notes",
-                    act: {
-                      overlay: {
-                        mod: "deskmate",
-                        props: { role: "notes" },
-                        kind: "window",
-                        key: "deskmate-notes",
-                        width: 460,
-                        height: 380,
-                      },
-                    },
+                    act: { overlay: NOTES_WINDOW },
                   },
                   {
                     label: quiet() ? "Wake Tompel up" : "Do not disturb",
@@ -810,6 +842,7 @@ export default class TopBar {
         element.child(
           this.item(
             "quiet",
+            "Do not disturb is on",
             div().text_color(palette.muted).child("Do not disturb"),
             () => setQuiet(false),
             "Tompel is curled up. Click to wake him.",
@@ -821,9 +854,20 @@ export default class TopBar {
         element.child(
           this.item(
             "appearance",
-            div().child(dark ? "Dark" : "Light"),
+            dark ? "Dark. Switch to light" : "Light. Switch to dark",
+            div()
+              .relative()
+              .w(9 * CELL)
+              .h(9 * CELL)
+              .children(
+                sprite(
+                  dark ? MOON : SUN,
+                  { "#": dark ? palette.foreground : palette.working },
+                  CELL,
+                ),
+              ),
             () => toggleAppearance(),
-            "Switch light and dark (right-click: follow the system again)",
+            `${dark ? "Dark: switch to light" : "Light: switch to dark"} (right-click: follow the system again)`,
           ).on_mouse_down("right", (_event, cx) => {
             cx.stop_propagation();
             followSystem();
@@ -833,7 +877,9 @@ export default class TopBar {
       .when(preferences.show_date, (element) =>
         element.child(div().flex_none().px(8).text_color(palette.muted).child(date)),
       )
-      .when(preferences.show_time, (element) => element.child(div().flex_none().px(8).child(time)))
+      .when(preferences.show_time, (element) =>
+        element.child(div().flex_none().px(8).child(steady(time))),
+      )
       .child(div().flex_none().w(4));
   }
 }

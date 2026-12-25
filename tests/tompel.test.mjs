@@ -7,6 +7,7 @@ import {
   line,
   key,
   closing,
+  doing,
   pick,
   artWidth,
   ANTICS,
@@ -215,6 +216,16 @@ test("every frame a move names has been drawn", () => {
       }
     }
   }
+});
+
+test("what he's doing has words for it", () => {
+  const say = (agents, more = {}) =>
+    doing(decide({ agents, spaces, quiet: false, options, now: NOW, ...more }));
+  assert.equal(say([]), "Tompel, asleep");
+  assert.equal(say([agent({ status: "idle" })]), "Tompel, sitting by your space");
+  assert.match(say([agent({ status: "working" })]), /knitting/);
+  assert.match(say([agent({ status: "blocked", since: NOW })]), /^Tompel: .*waiting for you/);
+  assert.equal(say([agent({ status: "blocked" })], { quiet: true }), "Tompel, asleep");
 });
 
 test("every sound he makes has a file", () => {

@@ -44,6 +44,8 @@ import {
   moving,
   panel,
   sprite,
+  withStatus,
+  NOTES_WINDOW,
 } from "./kit.js";
 import { tabLabel } from "./labels.js";
 import {
@@ -62,6 +64,7 @@ import {
   withSince,
   pick,
   artWidth,
+  doing,
   ANTICS,
   ART,
   BREATH,
@@ -86,6 +89,7 @@ const tileMenu = (items) =>
 const GAP = 6;
 const PAD = 10;
 const WALK_SPEED = 0.32; // px per ms
+const END_WIDTH = Math.max(tileWidth("Games"), tileWidth("Notes")); // the tiles at the right end
 const BALLOON_NAME = 130; // px a space's or tab's name gets in the balloon
 /**
  * The balloon's tail, 2 px cells pointing left at him: "#" is its outline, "o" its face. The last
@@ -190,7 +194,7 @@ export default class Dock {
       ...list.map((space) => spaceTile(space, spaceName)),
       ...tabs.map((tab) => tabTile(tab, tabName, narrow ? 0 : 165)),
     ];
-    const room = width - PAD * 2 - 150; // leave room for the games and notes buttons
+    const room = width - PAD * 2 - 2 * (GAP + END_WIDTH); // leave room for Games and Notes
     // One + after the spaces and one after the tabs. Side by side in one row they'd look the
     // same, so each says what it makes, unless the screen is narrow.
     const newTile = (id, what, command) => {
@@ -371,7 +375,7 @@ export default class Dock {
         .children(
           tiles.map((tile) => this.tile(tile, tilesTop + tile.row * (TILE_HEIGHT + 4), state)),
         )
-        .child(this.notesButton(width, tilesTop))
+        .children(this.endTiles(width, tilesTop))
         .children(this.balloon(state, tilesTop, width, size))
         .child(this.tompel(state, walking, tilesTop, size))
     );
@@ -379,31 +383,8 @@ export default class Dock {
 
   tile(tile, top, state) {
     const palette = colors();
-    const base = div()
-      .id(`tile-${tile.id}`)
-      .absolute()
-      .left(tile.x)
-      .top(top)
-      .w(tile.width)
-      .h(TILE_HEIGHT)
-      .flex()
-      .items_center()
-      .cursor_pointer();
-    if (tile.kind === "new") {
-      return panel(div().size_full().flex().items_center().justify_center().child(tile.name), {
-        shadow: 2,
-        background: palette.raised,
-      })
-        .id(`tile-${tile.id}`)
-        .absolute()
-        .left(tile.x)
-        .top(top)
-        .w(tile.width)
-        .h(TILE_HEIGHT)
-        .cursor_pointer()
-        .tooltip(tile.tip)
-        .on_click(() => run(tile.command, {}));
-    }
+    if (tile.kind === "new")
+      return this.plainTile(tile, top, tile.tip, () => run(tile.command, {}));
     if (tile.kind === "more") {
       const items = tile.hidden.map((entry) =>
         entry.kind === "space"
@@ -413,23 +394,22 @@ export default class Dock {
               act: { run: ["tab.select", { id: entry.tab.id }] },
             },
       );
-      return panel(div().size_full().flex().items_center().justify_center().child(tile.name), {
-        shadow: 2,
-        background: palette.raised,
-      })
-        .id("tile-more")
+      return this.plainTile(tile, top, "The spaces and tabs that don't fit", () => tileMenu(items));
+    }
+    if (tile.kind === "tab") {
+      const on = tile.tab.active;
+      return div()
+        .id(`tile-${tile.id}`)
+        .role("button")
+        .accessibility_label(`Tab ${withStatus(tile.name, tile.tab.status)}${on ? ", shown" : ""}`)
         .absolute()
         .left(tile.x)
         .top(top)
         .w(tile.width)
         .h(TILE_HEIGHT)
+        .flex()
+        .items_center()
         .cursor_pointer()
-        .tooltip("The spaces and tabs that don't fit")
-        .on_click(() => tileMenu(items));
-    }
-    if (tile.kind === "tab") {
-      const on = tile.tab.active;
-      return base
         .px(TILE_PADDING)
         .gap(TILE_GAP)
         .whitespace_nowrap()
@@ -480,8 +460,13 @@ export default class Dock {
       shadow: 2,
       background: space.active ? palette.accent : palette.surface,
       edge: space.active ? accentLine() : palette.border,
+      hover: space.active ? palette.accent : palette.raised,
     })
       .id(`tile-${tile.id}`)
+      .role("button")
+      .accessibility_label(
+        `Space ${withStatus(space.name, space.status)}${space.active ? ", shown" : ""}`,
+      )
       .absolute()
       .left(tile.x)
       .top(top)
@@ -506,54 +491,39 @@ export default class Dock {
       });
   }
 
-  notesButton(width, top) {
-    return div()
+  /** A tile that isn't a space or a tab: it says what it does, and does it. */
+  plainTile({ id, name, x, width }, top, tip, act) {
+    const palette = colors();
+    return panel(div().size_full().flex().items_center().justify_center().child(name), {
+      shadow: 2,
+      background: palette.raised,
+      hover: palette.border,
+    })
+      .id(`tile-${id}`)
+      .role("button")
+      .accessibility_label(name === "+" ? tip : name)
       .absolute()
-      .left(width - PAD - 140)
+      .left(x)
       .top(top)
-      .flex()
-      .gap(6)
-      .child(
-        button(
-          "games",
-          "Games",
-          () =>
-            openOverlay({
-              mod: "deskmate",
-              kind: "popup",
-              at: "pointer",
-              frame: "none",
-              props: { role: "menu", items: gameItems() },
-            }),
-          {
-            tooltip: "Something to do while agents work",
-            width: 64,
-            height: TILE_HEIGHT,
-          },
-        ),
-      )
-      .child(this.notesOnly(top));
+      .w(width)
+      .h(TILE_HEIGHT)
+      .cursor_pointer()
+      .tooltip(tip)
+      .on_click(act);
   }
 
-  notesOnly(top) {
-    return button(
-      "notes",
-      "Notes",
-      () =>
-        openOverlay({
-          mod: "deskmate",
-          props: { role: "notes" },
-          kind: "window",
-          key: "deskmate-notes",
-          width: 460,
-          height: 380,
-        }),
-      {
-        tooltip: "What Tompel noticed",
-        width: 64,
-        height: TILE_HEIGHT,
-      },
-    );
+  /** Games and Notes, at the right end of the row. */
+  endTiles(width, top) {
+    const at = (place) => width - PAD - place * END_WIDTH - (place - 1) * GAP;
+    const tile = (id, name, place) => ({ id, name, x: at(place), width: END_WIDTH });
+    return [
+      this.plainTile(tile("games", "Games", 2), top, "Something to do while agents work", () =>
+        tileMenu(gameItems(true)),
+      ),
+      this.plainTile(tile("notes", "Notes", 1), top, "What Tompel noticed", () =>
+        openOverlay(NOTES_WINDOW),
+      ),
+    ];
   }
 
   tompel(state, walking, tilesTop, size) {
@@ -600,6 +570,8 @@ export default class Dock {
     else base = tompelImage(pose, size, this.facingRight);
     return div()
       .id("tompel")
+      .role("button")
+      .accessibility_label(breakTime ? "Tompel says it's time for a break" : doing(state))
       .absolute()
       .top(top)
       .left(Math.round(this.x - size / 2))
@@ -660,16 +632,7 @@ export default class Dock {
       { separator: true },
       {
         label: "What did I miss?",
-        act: {
-          overlay: {
-            mod: "deskmate",
-            props: { role: "notes" },
-            kind: "window",
-            key: "deskmate-notes",
-            width: 460,
-            height: 380,
-          },
-        },
+        act: { overlay: NOTES_WINDOW },
       },
       {
         label: quiet() ? "Wake Tompel up" : "Do not disturb",
@@ -750,6 +713,8 @@ export default class Dock {
       .when(actions.length > 0, (element) => element.child(buttons));
     const balloon = panel(body, { background: palette.popover, shadow: 3 })
       .id("balloon")
+      .role("alert")
+      .accessibility_label(text)
       .absolute()
       .left(left)
       .top(top)
