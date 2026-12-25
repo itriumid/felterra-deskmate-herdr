@@ -36,6 +36,7 @@ const WALLS = [
 ];
 const SHRINE = { x: 170, y: 52, width: 60, height: 14 };
 const NAME = "TOMPEL";
+const LETTER = 14; // px each letter of his name gets
 
 function closest(pointX, pointY, startX, startY, endX, endY) {
   const [dx, dy] = [endX - startX, endY - startY];
@@ -264,7 +265,7 @@ export default class Machine {
     const name = NAME.split("").map((letter, index) => {
       const lit = index < this.letters;
       return div()
-        .w(14)
+        .w(LETTER)
         .flex()
         .justify_center()
         .bg(lit ? palette.accent : "#00000000")
@@ -313,22 +314,22 @@ export default class Machine {
           .h(SHRINE.height)
           .bg(lit("name") ? palette.accent : palette.raised)
           .border(2)
-          .border_color(palette.accent),
+          .border_color(accentLine()),
       )
       .child(
         div()
           .absolute()
-          .left(SHRINE.x - 30)
-          .top(SHRINE.y - 18)
+          .left(SHRINE.x - (NAME.length * LETTER) / 2)
+          .top(SHRINE.y - 22)
           .flex()
           .children(name),
       )
       .children(bumpers)
       .children(
-        WALLS.flatMap((wall, index) => this.pixels(wall, 6, palette.border, `wall-${index}`)),
+        WALLS.flatMap((wall, index) => this.pixels(wall, 6, palette.muted, `wall-${index}`)),
       )
-      .children(this.pixels(this.flipper("left"), 8, palette.accent, "flip-l"))
-      .children(this.pixels(this.flipper("right"), 8, palette.accent, "flip-r"))
+      .children(this.pixels(this.flipper("left"), 8, accentLine(), "flip-l"))
+      .children(this.pixels(this.flipper("right"), 8, accentLine(), "flip-r"))
       // The drain's dams, either side of the gap.
       .child(
         div()
@@ -337,7 +338,7 @@ export default class Machine {
           .top(HEIGHT - 14)
           .w(10)
           .h(14)
-          .bg(palette.border),
+          .bg(palette.muted),
       )
       .child(
         div()
@@ -346,7 +347,7 @@ export default class Machine {
           .top(HEIGHT - 14)
           .w(10)
           .h(14)
-          .bg(palette.border),
+          .bg(palette.muted),
       )
       .when(Boolean(this.ball), (element) =>
         element.child(

@@ -6,7 +6,7 @@ export const GAMES = {
     title: "Peat Patrol",
     blurb: "Find the smoldering peat. Dam the drains.",
     width: 316,
-    height: 360,
+    height: 390,
   },
   fireflies: {
     title: "Firefly Catch",

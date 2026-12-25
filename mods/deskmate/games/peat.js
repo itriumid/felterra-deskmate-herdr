@@ -146,34 +146,30 @@ export default class Peat {
       .flex()
       .flex_col()
       .items_center()
-      .gap(8)
+      .gap(6)
       .pt(8)
       .child(
         div()
           .relative()
+          .flex_none()
           .w(COLUMNS * CELL - 2)
           .h(ROWS * CELL - 2)
           .children(cells),
       )
       .child(
         div()
-          .flex()
-          .items_center()
-          .gap(8)
-          .child(
-            div()
-              .text_color(
-                this.over === "lost"
-                  ? palette.blocked
-                  : this.over === "won"
-                    ? palette.done
-                    : palette.muted,
-              )
-              .child(message),
+          .text_color(
+            this.over === "lost"
+              ? palette.blocked
+              : this.over === "won"
+                ? palette.done
+                : palette.muted,
           )
-          .when(Boolean(this.over), (element) =>
-            element.child(button("peat-again", "Again", () => this.reset(), { primary: true })),
-          ),
+          .child(message),
+      )
+      // On a line of its own: beside the message there's no room for it.
+      .child(
+        button("peat-again", "New ground", () => this.reset(), { primary: Boolean(this.over) }),
       );
     return gameFrame("peat", `${PEAT - dams} left`, board);
   }
