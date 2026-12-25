@@ -37,6 +37,8 @@ import {
 } from "./kit.js";
 import {
   parseBattery,
+  describeBattery,
+  batteryLow,
   parseMemory,
   parseMemoryPressure,
   parseCpu,
@@ -55,8 +57,9 @@ const LIGHTS = 78; // macOS window buttons
 
 /**
  * The meters, in the order they show: the setting that switches each on, its label, whether it
- * follows the refresh setting (else once a minute), and how to read it. `read` gets what the
- * meters keep between reads (the memory's size, asked once) and returns a reading or null.
+ * follows the refresh setting (else how long between reads, once a minute unless `every` says),
+ * and how to read it. `read` gets what the meters keep between reads (the memory's size, asked
+ * once) and returns a reading or null.
  */
 const METERS = {
   cpu: {
@@ -160,23 +163,19 @@ const METERS = {
     option: "show_battery",
     label: "Battery",
     fast: false,
+    every: 10_000, // so plugging the charger in or out shows soon after
     read: async () => parseBattery((await exec("pmset", ["-g", "batt"])).stdout),
-    tip: (reading) =>
-      reading.charging
-        ? `Charging${reading.left ? `, full in ${reading.left}` : ""}`
-        : reading.plugged
-          ? "Plugged in"
-          : `On battery${reading.left ? `, ${reading.left} left` : ""}`,
+    tip: (reading) => describeBattery(reading).tip,
   },
 };
 const SLOW = 60_000;
 /**
- * A reading worth noticing: a meter nearly full, a battery nearly empty off the charger, memory
+ * A reading worth noticing: a meter nearly full, a battery nearly empty and not charging, memory
  * under pressure (macOS fills memory with cache on purpose, so how much is used says little), or
  * no network.
  */
 function strained(meter, reading) {
-  if (meter === "battery") return reading.percent <= 20 && !reading.plugged;
+  if (meter === "battery") return batteryLow(reading);
   if (meter === "memory" && reading.pressure) return reading.pressure !== "normal";
   if (meter === "network") return !reading.online;
   return reading.percent >= 90;
@@ -388,6 +387,68 @@ function kite(online, palette, animate) {
   return scene.child(cells(SNAPPED, palette.dim)).child(body.children(tail).children(lying));
 }
 
+/**
+ * The battery's mark, in the kite's 2 px cells, five across: a bolt while it charges, a check once
+ * it's charged, two bars while macOS holds the charge, a cross when it's plugged in and not
+ * charging. On the battery it has none. The shapes differ, and the label says it in words, so
+ * neither rests on color alone.
+ */
+// prettier-ignore
+const BOLT = drawn([
+  "...##",
+  "..##.",
+  ".##..",
+  "#####",
+  "..##.",
+  ".##..",
+  "##...",
+]);
+// prettier-ignore
+const BATTERY_MARKS = {
+  charging: { shape: BOLT, color: "working" },
+  finishing: { shape: BOLT, color: "working" },
+  charged: {
+    shape: drawn([
+      "....#",
+      "...##",
+      "#.##.",
+      "###..",
+      ".#...",
+    ], 1),
+    color: "done",
+  },
+  held: {
+    shape: drawn([
+      "##.##",
+      "##.##",
+      "##.##",
+      "##.##",
+      "##.##",
+    ], 1),
+    color: "muted",
+  },
+  stopped: {
+    shape: drawn([
+      "#...#",
+      ".#.#.",
+      "..#..",
+      ".#.#.",
+      "#...#",
+    ], 1),
+    color: "muted",
+  },
+};
+function batteryMark(state, palette, pulse) {
+  const { shape, color } = BATTERY_MARKS[state];
+  return div()
+    .relative()
+    .flex_none()
+    .w(5 * CELL)
+    .h(7 * CELL)
+    .when(pulse, (element) => element.loop("opacity", { from: 0.45, to: 1, period: 1600 }))
+    .child(cells(shape, palette[color]));
+}
+
 /** Switches light and dark by setting `appearance` in Herdr's settings.json. */
 export async function toggleAppearance() {
   const path = `${appHome()}/settings.json`;
@@ -450,7 +511,8 @@ export default class TopBar {
       }
       if (this.busy[name] || now < (this.next[name] ?? 0)) continue;
       this.busy[name] = true;
-      this.next[name] = now + (definition.fast ? Number(preferences.refresh) * 1000 : SLOW);
+      this.next[name] =
+        now + (definition.fast ? Number(preferences.refresh) * 1000 : (definition.every ?? SLOW));
       cx.spawn(async (cx) => {
         try {
           this.readings[name] = await definition.read(this.kept);
@@ -469,8 +531,10 @@ export default class TopBar {
     const definition = METERS[name];
     const warn = strained(name, reading);
     if (name === "network") return this.networkMeter(reading, warn);
-    const label = name === "battery" && reading.charging ? "Charging" : definition.label;
+    const battery = name === "battery";
+    const label = battery ? describeBattery(reading).label : definition.label;
     const animate = options().animations;
+    const filling = battery && (reading.state === "charging" || reading.state === "finishing");
     const bar = div()
       .flex_none()
       .w(30)
@@ -487,7 +551,7 @@ export default class TopBar {
           .when(animate, (element) =>
             element.transition("width", { duration: 400, easing: "ease-out" }),
           )
-          .when(animate && name === "battery" && reading.charging, (element) =>
+          .when(animate && filling, (element) =>
             element.loop("opacity", { from: 0.45, to: 1, period: 1600 }),
           ),
       );
@@ -500,6 +564,9 @@ export default class TopBar {
       .gap(5)
       .flex_none()
       .tooltip(definition.tip(reading))
+      .when(battery && Boolean(BATTERY_MARKS[reading.state]), (element) =>
+        element.child(batteryMark(reading.state, palette, animate && filling)),
+      )
       .child(div().text_color(palette.muted).child(label))
       .when(bars, (element) => element.child(bar))
       .child(

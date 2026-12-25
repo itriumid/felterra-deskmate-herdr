@@ -35,20 +35,66 @@ export function size(bytes) {
 }
 
 /**
- * `pmset -g batt`: { percent, charging, plugged, left } or null when there's no battery (a
- * desktop Mac). `left` is pmset's "5:39" estimate, or null while it's still working it out.
+ * The lowest level macOS pauses a charge at on purpose. Its charge limit goes down to 80%, stops a
+ * few points short of that, and lets the level drop a little over 5 more before it charges again
+ * (https://support.apple.com/102338). Plugged in and not charging below this, something's wrong.
+ */
+export const HOLD_FROM = 70;
+
+/** pmset's words for a battery filling up or full, and the states they mean. */
+const FILLING = { charging: "charging", "finishing charge": "finishing", charged: "charged" };
+
+/**
+ * `pmset -g batt`: { percent, state, left } or null when there's no battery (a desktop Mac).
+ * `state` is one of:
+ *   discharging  running on the battery
+ *   charging     filling up; "finishing" for the last, slower stretch
+ *   charged      full, or as full as macOS means it to get
+ *   held         plugged in, the charge paused where macOS pauses it to spare the battery
+ *   stopped      plugged in and not charging, lower than macOS would pause it
+ * pmset says "AC attached; not charging" for the last two alike, so the level tells them apart.
+ * `left` is pmset's "5:39" estimate, or null while it's still working it out.
  */
 export function parseBattery(text) {
   const match = /(\d+)%;\s*([^;]+);\s*(?:(\d+:\d+) remaining|\(no estimate\))?/.exec(text ?? "");
   if (!match) return null;
-  const state = match[2].trim();
+  const percent = Number(match[1]);
+  const words = match[2].trim();
+  const plugged = /'AC Power'/.test(text) || words === "AC attached";
   return {
-    percent: Number(match[1]),
-    charging: state === "charging",
-    plugged: /'AC Power'/.test(text) || state === "charged" || state === "finishing charge",
+    percent,
+    state: FILLING[words] ?? (!plugged ? "discharging" : percent >= HOLD_FROM ? "held" : "stopped"),
     left: match[3] && match[3] !== "0:00" ? match[3] : null,
   };
 }
+
+/** The battery meter's label and tooltip for a reading: { label, tip }. */
+export function describeBattery({ state, left }) {
+  switch (state) {
+    case "charging":
+      return { label: "Charging", tip: `Charging${left ? `, full in ${left}` : ""}` };
+    case "finishing":
+      return { label: "Charging", tip: `Nearly charged${left ? `, ${left} to go` : ""}` };
+    case "charged":
+      return { label: "Charged", tip: "Charged, running on the charger" };
+    case "held":
+      return {
+        label: "On hold",
+        tip: "Plugged in, charging on hold. macOS pauses it here to spare the battery.",
+      };
+    case "stopped":
+      return {
+        label: "Not charging",
+        tip: "Plugged in, but not charging. The charger may be too weak, or the battery too warm.",
+      };
+    default:
+      return { label: "Battery", tip: `On battery${left ? `, ${left} left` : ""}` };
+  }
+}
+
+/** Nearly empty and not filling up, plugged in or not. */
+export const batteryLow = ({ percent, state }) =>
+  percent <= 20 && (state === "discharging" || state === "stopped");
 
 /**
  * `vm_stat` and the machine's memory in bytes (`sysctl -n hw.memsize`): { percent, used, total }.

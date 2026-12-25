@@ -6,6 +6,9 @@ import {
   formatDate,
   size,
   parseBattery,
+  describeBattery,
+  batteryLow,
+  HOLD_FROM,
   parseMemory,
   parseCpu,
   parseStorage,
@@ -39,34 +42,79 @@ test("sizes keep one decimal only under 10 GB", () => {
   assert.equal(size(212_400_000_000), "212 GB");
 });
 
-test("the battery reads its level, charge and estimate", () => {
-  const on =
-    "Now drawing from 'Battery Power'\n -InternalBattery-0 (id=1)\t68%; discharging; 5:39 remaining present: true\n";
-  assert.deepEqual(parseBattery(on), {
+/** What `pmset -g batt` prints for one battery. */
+const battery = (source, state) =>
+  `Now drawing from '${source}'\n -InternalBattery-0 (id=1)\t${state} present: true\n`;
+
+test("the battery reads its level, state and estimate", () => {
+  const read = (source, state) => parseBattery(battery(source, state));
+  assert.deepEqual(read("Battery Power", "68%; discharging; 5:39 remaining"), {
     percent: 68,
-    charging: false,
-    plugged: false,
+    state: "discharging",
     left: "5:39",
   });
-  const charging =
-    "Now drawing from 'AC Power'\n -InternalBattery-0 (id=1)\t87%; charging; 1:02 remaining present: true\n";
-  assert.deepEqual(parseBattery(charging), {
+  assert.deepEqual(read("AC Power", "87%; charging; 1:02 remaining"), {
     percent: 87,
-    charging: true,
-    plugged: true,
+    state: "charging",
     left: "1:02",
   });
-  const full =
-    "Now drawing from 'AC Power'\n -InternalBattery-0 (id=1)\t100%; charged; 0:00 remaining present: true\n";
-  assert.deepEqual(parseBattery(full), {
+  assert.deepEqual(read("AC Power", "99%; finishing charge; 0:16 remaining"), {
+    percent: 99,
+    state: "finishing",
+    left: "0:16",
+  });
+  assert.deepEqual(read("AC Power", "100%; charged; 0:00 remaining"), {
     percent: 100,
-    charging: false,
-    plugged: true,
+    state: "charged",
     left: null,
   });
-  const guessing =
-    "Now drawing from 'Battery Power'\n -InternalBattery-0 (id=1)\t54%; discharging; (no estimate) present: true\n";
-  assert.equal(parseBattery(guessing).left, null);
+  assert.equal(read("Battery Power", "54%; discharging; (no estimate)").left, null);
+});
+
+test("plugged in without charging is a hold near macOS's limits, else a charge that stopped", () => {
+  const state = (percent) =>
+    parseBattery(battery("AC Power", `${percent}%; AC attached; not charging`)).state;
+  assert.equal(state(100), "held");
+  assert.equal(state(80), "held");
+  assert.equal(state(HOLD_FROM), "held");
+  assert.equal(state(HOLD_FROM - 1), "stopped");
+  assert.equal(state(9), "stopped");
+  // On the charger's power and still going down: it isn't charging, whatever pmset calls it.
+  assert.equal(
+    parseBattery(battery("AC Power", "43%; discharging; (no estimate)")).state,
+    "stopped",
+  );
+});
+
+test("each battery state has its own words", () => {
+  const words = (state, left = null) => describeBattery({ percent: 80, state, left });
+  assert.deepEqual(words("discharging", "5:39"), {
+    label: "Battery",
+    tip: "On battery, 5:39 left",
+  });
+  assert.deepEqual(words("charging", "1:02"), {
+    label: "Charging",
+    tip: "Charging, full in 1:02",
+  });
+  assert.equal(words("charging").tip, "Charging");
+  assert.equal(words("finishing", "0:16").label, "Charging");
+  assert.equal(words("finishing", "0:16").tip, "Nearly charged, 0:16 to go");
+  assert.equal(words("charged").label, "Charged");
+  assert.equal(words("held").label, "On hold");
+  assert.equal(words("stopped").label, "Not charging");
+  const labels = ["discharging", "charging", "charged", "held", "stopped"].map(
+    (state) => words(state).label,
+  );
+  assert.equal(new Set(labels).size, labels.length);
+});
+
+test("the battery warns at 20% or less unless it's filling up", () => {
+  const low = (percent, state) => batteryLow({ percent, state });
+  assert.equal(low(20, "discharging"), true);
+  assert.equal(low(21, "discharging"), false);
+  assert.equal(low(12, "stopped"), true);
+  assert.equal(low(12, "charging"), false);
+  assert.equal(low(12, "finishing"), false);
 });
 
 test("a Mac without a battery shows none", () => {

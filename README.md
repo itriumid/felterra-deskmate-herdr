@@ -69,11 +69,14 @@ network meter can show a kite instead of the speeds: online it flies, bobbing on
 tail waving, and offline its string snaps and it falls, nose first, in rose. Offline, the speeds
 give way to the fallen kite too. The meter asks only the Mac, never a server, so a dead router or a
 sign-in page still counts as online. The meters start switched off; the processor, graphics, memory
-and network refresh every 1, 2, 5 or 15 seconds, storage and the battery once a minute, and only
-while the window is on screen. A meter nearly full, memory under pressure, no network, or a battery
-at 20% off the charger turns rose. The kite, the meter bars sliding to each new reading, a charging
-battery and a running focus timer can be animated; they hold still until you switch on Top bar:
-animations.
+and network refresh every 1, 2, 5 or 15 seconds, the battery every 10 seconds and storage once a
+minute, and only while the window is on screen. A meter nearly full, memory under pressure, no
+network, or a battery at 20% that isn't charging turns rose. The battery says what it's doing, in
+words and with a mark: "Charging" with a bolt, "Charged" with a check, "On hold" with two bars while
+macOS pauses the charge to spare the battery, and "Not charging" with a cross when it's plugged in
+but getting nothing, well below where macOS would pause. The kite, the meter bars sliding to each
+new reading, a charging battery and a running focus timer can be animated; they hold still until you
+switch on Top bar: animations.
 
 It works on tall screens as well as wide ones: the dock keeps to one row, the names shorten, and the
 spaces and tabs that don't fit wait behind a "more" tile. The panes follow Herdr's own layout. A tab

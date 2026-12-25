@@ -26,16 +26,22 @@ from the theme, so it follows whichever is picked:
   meters, "Dark" or "Light", the date ("Sat 12 Dec", `muted`) and the time ("1:26 PM"). Every part
   but the menu has a switch in the settings.
 - **The meters** (macOS only, each off until switched on), in this order: "CPU", "GPU", "Memory",
-  the network, "Storage" and "Battery" ("Charging" while it charges), the label in `muted` and the
-  number ("23%") in `foreground`. As bars, a 30 × 10 bar with a 2 px `muted` outline sits between
-  them, filled in `accent` to the percent. A meter at 90% or more, memory under "high" or "critical"
-  pressure, or a battery at 20% or less off the charger, turns its number and fill `blocked` and
-  puts a "!" before the number ("!93%"), so a warning doesn't rest on color alone. The GPU meter
-  hides on a Mac whose graphics don't report a load, the battery on one without a battery. Each has
-  a tooltip: "The processors are 8% busy · 10 Performance and 4 Efficiency cores", "The graphics
-  processor is 12% busy · 1.2 GB of memory in use", "8.4 GB of 17 GB in use · apps 5.1 GB, wired 2.0
-  GB, compressed 1.3 GB · pressure normal · no swap", "300 GB of 494 GB used", "On battery, 5:39
-  left".
+  the network, "Storage" and "Battery", the label in `muted` and the number ("23%") in `foreground`.
+  As bars, a 30 × 10 bar with a 2 px `muted` outline sits between them, filled in `accent` to the
+  percent. A meter at 90% or more, memory under "high" or "critical" pressure, or a battery at 20%
+  or less that isn't charging, turns its number and fill `blocked` and puts a "!" before the number
+  ("!93%"), so a warning doesn't rest on color alone. The GPU meter hides on a Mac whose graphics
+  don't report a load, the battery on one without a battery. Each has a tooltip: "The processors are
+  8% busy · 10 Performance and 4 Efficiency cores", "The graphics processor is 12% busy · 1.2 GB of
+  memory in use", "8.4 GB of 17 GB in use · apps 5.1 GB, wired 2.0 GB, compressed 1.3 GB · pressure
+  normal · no swap", "300 GB of 494 GB used", "On battery, 5:39 left".
+- **The battery meter** says its state in its label, with a mark before it drawn in 2 px cells on a
+  5 × 7 grid: "Battery" and no mark on the battery; "Charging" and a bolt (`working`); "Charged" and
+  a check (`done`); "On hold" and two bars (`muted`) when it's plugged in and macOS has paused the
+  charge; "Not charging" and a cross (`muted`) when it's plugged in and gaining nothing. `pmset`
+  says "AC attached; not charging" for the last two alike, so the level tells them apart: 70% or
+  more is a hold, since macOS's lowest charge limit is 80% and it lets the level sag a little under
+  that.
 - **The network meter** shows "Down 340 KB/s Up 12 KB/s", each speed right-aligned in a slot as wide
   as "888 KB/s" so the bar doesn't shift, or, with "Network as" set to the kite, only the kite. The
   kite is drawn from divs in 2 px cells on a 12 × 14 grid: online it flies, a diamond in `muted`
@@ -48,8 +54,8 @@ from the theme, so it follows whichever is picked:
 - **Animations** (one switch, off as it starts): the kite bobs 2 px every 1.8 s and drifts 2 px
   every 2.6 s, its string following by its share of the way up, its tail waving; it falls in 700 ms
   going offline and rises coming back, and lying offline the wind now and then lifts it. Meter bars
-  slide to each new reading (400 ms), a charging battery's fill pulses, and the focus timer's dot
-  pulses. Off, each holds its first frame.
+  slide to each new reading (400 ms), a charging battery's bolt and fill pulse, and the focus
+  timer's dot pulses. Off, each holds its first frame.
 - **The desk** (padding 10 × 12, the `canvas` color): the shown tab's panes, 10 px apart, square
   corners, a 2 px `border` outline and a 2 px `ring` outline on the focused one; unfocused panes are
   veiled at 0.25. Each pane has a 28 px title bar, always shown: the program's icon and title
@@ -125,9 +131,9 @@ he walks. He never does anything to your work on his own.
   the processor, graphics, memory, network, storage and battery meters, and for animations (all
   off); the date as "Sat 12 Dec", "12 Dec" or "2026-12-12"; the time as "1:34 PM" or "13:34", which
   Tompel's notes follow too; the network as speeds or the kite; meters as text or bars; and how
-  often the processor, graphics, memory and network refresh (1, 2, 5 or 15 seconds; 5 to start).
-  Storage and the battery refresh once a minute. Meters read only while the window is on screen, and
-  one read at a time each.
+  often the processor, graphics, memory and network refresh (1, 2, 5 or 15 seconds; 5 to start). The
+  battery refreshes every 10 seconds, storage once a minute. Meters read only while the window is on
+  screen, and one read at a time each.
 - **Focus**: 15, 25 or 50 minutes, from his menu. When it rings he chirps, yawns, notes it, and his
   balloon says to stretch, drink some water and look out a window, with "Taking a break" and "5 more
   minutes".
@@ -185,15 +191,15 @@ he walks. He never does anything to your work on his own.
   terminal contents or keystrokes; it does read each terminal's folder and branch.
 - **The meters' arithmetic** lives in `system.js` (`parseCpu`, `parseCores`, `parseGpu`,
   `parseMemory`, `parseMemoryPressure`, `parseRoute`, `parseTraffic`, `stepNetwork`, `amount`,
-  `parseStorage`, `parseBattery`, `formatClock`, `formatDate`), free of `herdr` imports, so
-  `npm test` runs it on recorded output. The processor's load is 100 less the idle share of
-  `iostat`'s second sample (the first counts from boot); the graphics load is the busiest
-  accelerator's "Device Utilization %". Memory used is app memory (anonymous pages less purgeable
-  ones) plus wired memory plus what the compressor occupies, as Activity Monitor counts it; pressure
-  levels 1, 2 and 4 are normal, high and critical. The network is online when there's a default
-  route; its speeds are the change in the interface's byte counters (the `Link#` row, read from the
-  right) over the time between reads, and nothing when the interface changed. Storage used is the
-  disk's size less what's free for all its volumes, as Finder counts it.
+  `parseStorage`, `parseBattery`, `describeBattery`, `batteryLow`, `formatClock`, `formatDate`),
+  free of `herdr` imports, so `npm test` runs it on recorded output. The processor's load is 100
+  less the idle share of `iostat`'s second sample (the first counts from boot); the graphics load is
+  the busiest accelerator's "Device Utilization %". Memory used is app memory (anonymous pages less
+  purgeable ones) plus wired memory plus what the compressor occupies, as Activity Monitor counts
+  it; pressure levels 1, 2 and 4 are normal, high and critical. The network is online when there's a
+  default route; its speeds are the change in the interface's byte counters (the `Link#` row, read
+  from the right) over the time between reads, and nothing when the interface changed. Storage used
+  is the disk's size less what's free for all its volumes, as Finder counts it.
 - **Art**: Tompel's 31 poses as PNGs in `img/tompel/` (each with a right-facing `-r` copy): alert,
   bird-left, bird-right, blep, blink, doze, doze-off, grumpy, happy, headbutt, high-five, knead,
   knead-right, knit-left, knit-right, lick-paw, look-down, look-left, look-right, purr, purr-sway,
@@ -221,6 +227,8 @@ he walks. He never does anything to your work on his own.
 - **Two-frame loops**: draw both frames and swing their opacity far past 0 and 1 in opposite
   directions, so only one shows at a time. With the first frame always drawn, its edges show beside
   the second.
+- **Itrium Pixel's "•" is a solid square.** Rounded off at that size, a dot has the same shape as
+  "+", so an agent at work beside a "+" tile read as another button.
 - **Itrium Pixel has no box-drawing shapes.** Characters like ▯ or □ fall back to boxes, so draw
   icons from divs.
 - **Text sizes are multiples of the font's 11 px art** (16.5 and 33), so its pixels land on whole
@@ -229,8 +237,6 @@ he walks. He never does anything to your work on his own.
 - **`toLocaleTimeString` ignores its options** in Herdr's runtime; the clock spells the time out.
 - **A remote agent can arrive with `since: null`** from an older core. The time Deskmate first saw
   that state stands in, so waits still add up and a later wait gets its own key.
-- **Itrium Pixel's "•" is a solid square.** Rounded off at that size, a dot has the same shape as
-  "+", so an agent at work beside a "+" tile read as another button.
 - **Herdr doesn't notice a save through a link.** After `./tools/install.sh` links the files, reload
   by touching the link: `touch -h ~/.config/herdr-app/mods/deskmate`.
 - **Sounds**: there are no recordings yet; the meow and chirp borrow Herdr's `blocked` and `done`

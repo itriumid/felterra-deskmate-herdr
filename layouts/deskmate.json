@@ -197,7 +197,7 @@
     "show_battery": {
       "kind": "switch",
       "label": "Top bar: battery",
-      "description": "Runs macOS's pmset once a minute to read it. Hidden on a Mac without a battery. macOS only.",
+      "description": "Its charge, and whether it's charging, charged, on hold (macOS pauses it to spare the battery) or plugged in and not charging. Runs macOS's pmset every 10 seconds to read it. Hidden on a Mac without a battery. macOS only.",
       "default": false
     },
     "animations": {
@@ -218,7 +218,7 @@
     "refresh": {
       "kind": "choice",
       "label": "Meters refresh every",
-      "description": "Processor, graphics, memory and network. Storage and battery refresh once a minute.",
+      "description": "Processor, graphics, memory and network. The battery refreshes every 10 seconds, storage once a minute.",
       "default": "5",
       "choices": [
         { "value": "1", "label": "1 second" },
