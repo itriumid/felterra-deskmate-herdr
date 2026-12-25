@@ -24,7 +24,7 @@ export const GAMES = {
     title: "Market Day",
     blurb: "Trade cards one up or one down.",
     width: 610,
-    height: 500,
+    height: 402,
   },
   harvest: {
     title: "Harvest Watch",
