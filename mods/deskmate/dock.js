@@ -328,9 +328,10 @@ export default class Dock {
         ? width - PAD - (size * artWidth(SLEEP[0])) / ART / 2
         : Math.round(tile.x + tile.width / 2);
     if (this.x === null) this.x = goal;
-    if (goal !== this.x && !moving()) {
-      // Everything holds still: he's simply there.
-      this.facingRight = goal > this.x;
+    if (!moving()) {
+      // Everything holds still: he's simply there, even if he was on his way.
+      this.steps?.cancel?.();
+      if (goal !== this.x) this.facingRight = goal > this.x;
       this.walkDuration = 0;
       this.walkUntil = 0;
       this.x = goal;
@@ -568,31 +569,39 @@ export default class Dock {
       base = tompelImage(WALK[step], size, this.facingRight);
     } else if (pose === "rest") [base, over] = pair("rest", "blink", 4200, -60, 1);
     else base = tompelImage(pose, size, this.facingRight);
-    return div()
-      .id("tompel")
-      .role("button")
-      .accessibility_label(breakTime ? "Tompel says it's time for a break" : doing(state))
-      .absolute()
-      .top(top)
-      .left(Math.round(this.x - size / 2))
-      .transition("left", { duration: Math.round(this.walkDuration ?? 0), easing: "linear" })
-      .w(size)
-      .h(size)
-      .cursor_pointer()
-      .when(state.level === 2 && !walking && moving(), (element) =>
-        element.loop("top", { from: top, to: top - 4, period: 500 }),
-      )
-      .tooltip("Tompel: click to pet him, right-click for his menu")
-      .on_click((_event, cx) => {
-        setShared("deskmate.pet", Date.now());
-        cx.notify();
-      })
-      .on_mouse_down("right", (event, cx) => {
-        cx.stop_propagation();
-        this.menu(event, cx);
-      })
-      .child(base)
-      .when(Boolean(over), (element) => element.child(over));
+    return (
+      div()
+        .id("tompel")
+        .role("button")
+        .accessibility_label(breakTime ? "Tompel says it's time for a break" : doing(state))
+        .absolute()
+        .top(top)
+        .left(Math.round(this.x - size / 2))
+        // Without the transition, one that's under way stops too.
+        .when(moving(), (element) =>
+          element.transition("left", {
+            duration: Math.round(this.walkDuration ?? 0),
+            easing: "linear",
+          }),
+        )
+        .w(size)
+        .h(size)
+        .cursor_pointer()
+        .when(state.level === 2 && !walking && moving(), (element) =>
+          element.loop("top", { from: top, to: top - 4, period: 500 }),
+        )
+        .tooltip("Tompel: click to pet him, right-click for his menu")
+        .on_click((_event, cx) => {
+          setShared("deskmate.pet", Date.now());
+          cx.notify();
+        })
+        .on_mouse_down("right", (event, cx) => {
+          cx.stop_propagation();
+          this.menu(event, cx);
+        })
+        .child(base)
+        .when(Boolean(over), (element) => element.child(over))
+    );
   }
 
   menu(_event, cx) {
