@@ -1,8 +1,10 @@
 // The bar along the top. Left: room for the window buttons, then the Deskmate menu and where
 // you are (space › tab). Right: the agent board (working, needs you, done; click to go to the
 // next one), the focus timer while one runs, the meters (processor, graphics, memory, network,
-// storage, battery), light or dark, the date and the time. Each one but the menu can be switched off in Settings › Look, and the
-// meters start off: they run macOS's own tools to read, so only those switched on ever run.
+// storage, battery), light or dark, the date and the time. Each one but the menu can be switched off
+// in Settings › Look, and the meters start off: they run macOS's own tools to read, so only those
+// switched on ever run. It also looks up whether macOS is set to reduce motion, for every part of
+// Deskmate that moves (kit.js's `moving`).
 // Dragging the bar moves the window.
 
 import { div } from "gpui-kit";
@@ -13,6 +15,7 @@ import {
   exec,
   openOverlay,
   settings,
+  shared,
   setShared,
   appHome,
   readTextFile,
@@ -35,9 +38,16 @@ import {
   options,
   measure,
 } from "./kit.js";
+  moving,
+  sprite,
+  accentLine,
+} from "./kit.js";
+import { SUN, MOON } from "./art.js";
+  NOTES_WINDOW,
 import {
   parseBattery,
   describeBattery,
+  parseReduceMotion,
   batteryLow,
   parseMemory,
   parseMemoryPressure,
@@ -171,6 +181,8 @@ const METERS = {
 const SLOW = 60_000;
 /**
  * A reading worth noticing: a meter nearly full, a battery nearly empty and not charging, memory
+/** How often macOS is asked whether it's set to reduce motion, while animations are on. */
+const MOTION_EVERY = 10_000;
  * under pressure (macOS fills memory with cache on purpose, so how much is used says little), or
  * no network.
  */
@@ -509,12 +521,29 @@ export default class TopBar {
         }
         continue;
       }
+  /** Asks macOS whether it's set to reduce motion, and tells the rest of Deskmate if it changed. */
+  readMotion(cx, now) {
+    if (this.busy.motion || now < (this.next.motion ?? 0)) return;
+    this.busy.motion = true;
+    this.next.motion = now + MOTION_EVERY;
+    cx.spawn(async () => {
+      const key = ["read", "com.apple.Accessibility", "ReduceMotionEnabled"];
+      const still = await exec("defaults", key).then(
+        (result) => parseReduceMotion(result.stdout),
+        () => false, // never set on this Mac
+      );
+      if (still !== (shared("deskmate.still") === true)) setShared("deskmate.still", still);
+      this.busy.motion = false;
+    });
+  }
+
       if (this.busy[name] || now < (this.next[name] ?? 0)) continue;
       this.busy[name] = true;
       this.next[name] =
         now + (definition.fast ? Number(preferences.refresh) * 1000 : (definition.every ?? SLOW));
       cx.spawn(async (cx) => {
         try {
+    if (preferences.animations) this.readMotion(cx, now);
           this.readings[name] = await definition.read(this.kept);
         } catch {
           this.readings[name] = null; // the tool is missing or failed: the meter stays hidden
@@ -533,7 +562,7 @@ export default class TopBar {
     if (name === "network") return this.networkMeter(reading, warn);
     const battery = name === "battery";
     const label = battery ? describeBattery(reading).label : definition.label;
-    const animate = options().animations;
+    const animate = moving();
     const filling = battery && (reading.state === "charging" || reading.state === "finishing");
     const bar = div()
       .flex_none()
@@ -594,7 +623,7 @@ export default class TopBar {
       .tooltip(METERS.network.tip(reading));
     // The kite for online or offline: quiet while all is well, rose when it isn't. The tooltip
     // says it in words for the pointer, and the label for a screen reader.
-    const animate = options().animations;
+    const animate = moving();
     if (warn || reading.status) {
       return element
         .role("image")
@@ -658,7 +687,7 @@ export default class TopBar {
                 .w(6)
                 .h(6)
                 .bg(palette.accent)
-                .when(options().animations, (element) =>
+                .when(moving(), (element) =>
                   element.loop("opacity", { from: 0.35, to: 1, period: 2400 }),
                 )
             : div(),

@@ -2,6 +2,31 @@
 // color; "." is empty. Nothing here touches the screen, so tests can run it directly
 // (tests/art.test.mjs), and kit.js's `sprite` puts one on it.
 
+/** The light and dark switch: the sun in light mode, the moon in dark. */
+// prettier-ignore
+export const SUN = [
+  "....#....",
+  ".#.....#.",
+  "...###...",
+  "..#####..",
+  "#.#####.#",
+  "..#####..",
+  "...###...",
+  ".#.....#.",
+  "....#....",
+];
+// prettier-ignore
+export const MOON = [
+  "...##....",
+  "..##.....",
+  ".###.....",
+  ".###.....",
+  ".####....",
+  ".#####..#",
+  "..######.",
+  "...####..",
+];
+
 /**
  * A drawing as its runs of one color, [column, row, length, character], so a row of ten black
  * cells is one element to draw and not ten. `mirrored`: turned to face the other way.

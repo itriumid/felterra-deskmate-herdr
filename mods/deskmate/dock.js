@@ -41,6 +41,7 @@ import {
   sound,
   note,
   quiet,
+  moving,
   panel,
   sprite,
 } from "./kit.js";
@@ -113,7 +114,13 @@ export default class Dock {
   tick(cx) {
     const preferences = options();
     const now = Date.now();
-    if (preferences.antics && !this.antic && this.state?.pose === "rest" && Math.random() < 0.22) {
+    if (
+      preferences.antics &&
+      moving() &&
+      !this.antic &&
+      this.state?.pose === "rest" &&
+      Math.random() < 0.22
+    ) {
       const name = pick(ANTICS, this.lastAntic);
       this.antic = name;
       this.lastAntic = name;
@@ -317,7 +324,13 @@ export default class Dock {
         ? width - PAD - (size * artWidth(SLEEP[0])) / ART / 2
         : Math.round(tile.x + tile.width / 2);
     if (this.x === null) this.x = goal;
-    if (goal !== this.x) {
+    if (goal !== this.x && !moving()) {
+      // Everything holds still: he's simply there.
+      this.facingRight = goal > this.x;
+      this.walkDuration = 0;
+      this.walkUntil = 0;
+      this.x = goal;
+    } else if (goal !== this.x) {
       const duration = Math.max(250, Math.abs(goal - this.x) / WALK_SPEED);
       this.facingRight = goal > this.x;
       this.walkDuration = duration;
@@ -447,7 +460,7 @@ export default class Dock {
     }
     const space = tile.space;
     const wanted = state.agent?.space === space.id;
-    const wobble = wanted && state.level === 2;
+    const wobble = wanted && state.level === 2 && moving();
     const inner = div()
       .size_full()
       .flex()
@@ -556,19 +569,23 @@ export default class Dock {
     const top = tilesTop - 4 - size + 2; // sitting on the ledge
     // Two frames take turns: opacity runs far past 0..1 so each switch is almost instant, and
     // the second frame's loop is the first's turned around, so only one is ever showing. (With
-    // the first frame always drawn, its tail showed beside the second frame's.)
-    const pair = (first, second, period, low = -20, high = 21) => [
-      tompelImage(first, size, this.facingRight)
-        .absolute()
-        .top(0)
-        .left(0)
-        .loop("opacity", { from: 1 - low, to: 1 - high, period, easing: "linear" }),
-      tompelImage(second, size, this.facingRight)
-        .absolute()
-        .top(0)
-        .left(0)
-        .loop("opacity", { from: low, to: high, period, easing: "linear" }),
-    ];
+    // the first frame always drawn, its tail showed beside the second frame's.) Holding still, he
+    // keeps the first.
+    const pair = (first, second, period, low = -20, high = 21) => {
+      if (!moving()) return [tompelImage(first, size, this.facingRight), null];
+      return [
+        tompelImage(first, size, this.facingRight)
+          .absolute()
+          .top(0)
+          .left(0)
+          .loop("opacity", { from: 1 - low, to: 1 - high, period, easing: "linear" }),
+        tompelImage(second, size, this.facingRight)
+          .absolute()
+          .top(0)
+          .left(0)
+          .loop("opacity", { from: low, to: high, period, easing: "linear" }),
+      ];
+    };
     let base;
     let over = null;
     if (move && move.frames.length > 1)
@@ -590,7 +607,7 @@ export default class Dock {
       .w(size)
       .h(size)
       .cursor_pointer()
-      .when(state.level === 2 && !walking, (element) =>
+      .when(state.level === 2 && !walking && moving(), (element) =>
         element.loop("top", { from: top, to: top - 4, period: 500 }),
       )
       .tooltip("Tompel: click to pet him, right-click for his menu")

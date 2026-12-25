@@ -202,9 +202,9 @@
     },
     "animations": {
       "kind": "switch",
-      "label": "Top bar: animations",
-      "description": "The network's kite flying, falling and rising, meter bars sliding, a charging battery and a running focus timer pulsing. Off, as it starts, everything stays and holds still.",
-      "default": false
+      "label": "Animations",
+      "description": "Tompel knitting, breathing and walking, the network's kite, meter bars sliding, and marks that pulse. Off, or with Reduce Motion on in macOS's settings, everything but the games holds still.",
+      "default": true
     },
     "meters": {
       "kind": "choice",

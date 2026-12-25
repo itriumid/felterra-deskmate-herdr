@@ -62,11 +62,15 @@ export function options() {
     show_battery: preferences.show_battery ?? false,
     meters: preferences.meters ?? "text",
     refresh: preferences.refresh ?? "5",
-    // Off unless asked for: Herdr doesn't pass on the system's reduced-motion setting, so motion
-    // waits for someone to want it.
-    animations: preferences.animations ?? false,
+    animations: preferences.animations ?? true,
   };
 }
+/**
+ * Whether anything may move: the animations setting, unless macOS is set to reduce motion, which
+ * the top bar looks up (Herdr doesn't pass it on) and shares. The games move either way: a game
+ * that holds still isn't one, and it only opens when asked.
+ */
+export const moving = () => options().animations && shared("deskmate.still") !== true;
 export const dark = () => Boolean(settings()?.dark);
 
 /** The root of every role: the font, text size and text color (the theme's, unless given). */
@@ -87,7 +91,7 @@ export const day = (date) => formatDate(date, options().date_format);
  * A pixel panel: a 2 px outline, a 1 px highlight inside its top edge, and a hard 3 px shadow
  * down and right, the way pixel-art interfaces draw depth. `inner` is the content element. On the
  * accent the highlight is a paler accent: the theme's raised color is darker than it in dark mode,
- * and drew a line across the tile.
+ * and drew a line across the tile. `choices.hover`: the face's color under the pointer.
  */
 export function panel(inner, choices = {}) {
   const palette = colors();
@@ -114,6 +118,9 @@ export function panel(inner, choices = {}) {
         .bg(choices.background ?? palette.surface)
         .border(EDGE)
         .border_color(choices.edge ?? palette.border)
+        .when(Boolean(choices.hover), (element) =>
+          element.hover((style) => style.bg(choices.hover).border_color(palette.foreground)),
+        )
         .child(
           div()
             .absolute()
@@ -202,6 +209,10 @@ export const onDeep = () => (dark() ? colors().accent_foreground : colors().soli
 
 /** Each status has its own glyph, so it doesn't rest on color alone. */
 const GLYPH = { working: "•", blocked: "!", done: "✓", idle: "–" };
+/** The statuses in words, for a screen reader. */
+const STATUS_WORDS = { working: "working", blocked: "needs you", done: "done", idle: "idle" };
+export const withStatus = (name, status) =>
+  STATUS_WORDS[status] ? `${name}, ${STATUS_WORDS[status]}` : name;
 
 /**
  * A status glyph, pixel style, in its status color. `o.onAccent`: it sits on the pink accent,
@@ -220,7 +231,7 @@ export function statusDot(status, choices = {}) {
     .justify_center()
     .text_color(choices.onAccent ? colors().accent_foreground : statusColor(status))
     .child(glyph ?? "");
-  return status === "blocked" && choices.pulse !== false
+  return status === "blocked" && choices.pulse !== false && moving()
     ? element.loop("opacity", { from: 0.35, to: 1, period: 900 })
     : element;
 }
@@ -264,6 +275,15 @@ export function note(text, kind = "info", agent = null) {
   const entry = { text, kind, at: Date.now(), terminal: agent?.address ?? null };
   setShared("deskmate.notes", [entry, ...notes()].slice(0, 50));
 }
+/** The overlay that opens them. */
+export const NOTES_WINDOW = {
+  mod: "deskmate",
+  props: { role: "notes" },
+  kind: "window",
+  key: "deskmate-notes",
+  width: 460,
+  height: 380,
+};
 
 /** Do not disturb: Tompel curls up and only takes notes. */
 export const quiet = () => shared("deskmate.quiet") === true;
@@ -275,23 +295,9 @@ export const best = (game) => shared("deskmate.best")?.[game] ?? 0;
 export function keepBest(game, score) {
   if (score <= best(game)) return false;
   setShared("deskmate.best", { ...shared("deskmate.best"), [game]: score });
-/** The overlay that opens them. */
-export const NOTES_WINDOW = {
-  mod: "deskmate",
-  props: { role: "notes" },
-  kind: "window",
-  key: "deskmate-notes",
-  width: 460,
-  height: 380,
-};
   return true;
 }
 
-/** The focus timer: { ends, minutes } while running, { done: at } once it rings, else null. */
-export const timer = () => shared("deskmate.timer") ?? null;
-export const startTimer = (minutes) =>
-  setShared("deskmate.timer", { ends: Date.now() + minutes * 60_000, minutes });
-export const stopTimer = () => setShared("deskmate.timer", null);
 /** The games, as menu items; `full` adds what each is about and your best. */
 export const gameItems = (full = false) =>
   Object.entries(GAMES).map(([game, definition]) => ({
@@ -303,3 +309,8 @@ export const gameItems = (full = false) =>
     }),
   }));
 
+/** The focus timer: { ends, minutes } while running, { done: at } once it rings, else null. */
+export const timer = () => shared("deskmate.timer") ?? null;
+export const startTimer = (minutes) =>
+  setShared("deskmate.timer", { ends: Date.now() + minutes * 60_000, minutes });
+export const stopTimer = () => setShared("deskmate.timer", null);
