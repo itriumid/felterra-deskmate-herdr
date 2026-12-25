@@ -750,7 +750,7 @@ export default class TopBar {
     };
     const board = [
       ["working", count("working"), "working"],
-      ["blocked", count("blocked"), "need you"],
+      ["blocked", count("blocked"), count("blocked") === 1 ? "needs you" : "need you"],
       ["done", count("done"), "done"],
     ]
       .filter(([, count]) => count > 0)
