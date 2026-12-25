@@ -8,12 +8,15 @@ import {
   key,
   closing,
   pick,
+  artWidth,
   ANTICS,
   PETS,
+  WALK,
+  SLEEP,
   MEOW_AFTER,
   SWAT_AFTER,
 } from "../mods/deskmate/tompel.js";
-import { existsSync } from "node:fs";
+import { existsSync, readFileSync } from "node:fs";
 
 const NOW = 1_000_000_000;
 const options = { balloons: "needed", escalate: true };
@@ -191,13 +194,24 @@ test("every frame a move names has been drawn", () => {
     for (const [name, move] of Object.entries(moves)) {
       assert.ok(move.duration > 0, name);
       assert.ok(move.frames.length === 1 || move.period >= 100, name);
-      for (const frame of move.frames) {
-        const file = new URL(`../mods/deskmate/img/tompel/${frame}.png`, import.meta.url);
-        assert.ok(existsSync(file), `${name}: ${frame}.png`);
-      }
     }
   }
-  for (const frame of ["knit-left", "knit-right"]) {
-    assert.ok(existsSync(new URL(`../mods/deskmate/img/tompel/${frame}.png`, import.meta.url)));
+  const moves = [...Object.values(PETS), ...Object.values(ANTICS)].flatMap((move) => move.frames);
+  const poses = ["rest", "blink", "alert", "grumpy", "swat", "happy", "knit-left", "knit-right"];
+  // Both ways round, and at both sizes: four pixels to each of his, and as wide as kit.js expects.
+  for (const frame of new Set([...moves, ...poses, ...WALK, ...SLEEP])) {
+    for (const [folder, share] of [
+      ["tompel", 1],
+      ["tompel/small", 2],
+    ]) {
+      for (const way of ["", "-r"]) {
+        const name = `${folder}/${frame}${way}.png`;
+        const file = new URL(`../mods/deskmate/img/${name}`, import.meta.url);
+        assert.ok(existsSync(file), name);
+        const header = readFileSync(file).subarray(16, 24);
+        assert.equal(header.readUInt32BE(0), (artWidth(frame) * 4) / share, name);
+        assert.equal(header.readUInt32BE(4), (76 * 4) / share, name);
+      }
+    }
   }
 });

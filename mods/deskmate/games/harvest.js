@@ -269,8 +269,8 @@ export default class Harvest {
         div()
           .absolute()
           .left(18)
-          .top(floor - 104)
-          .child(tompelImage(pose, 40, true)),
+          .top(floor - 98)
+          .child(tompelImage(pose, 38, true)),
       );
   }
 

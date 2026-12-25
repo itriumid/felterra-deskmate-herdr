@@ -34,6 +34,22 @@ export const ANTICS = {
   doze: { frames: ["doze", "doze-off"], period: 2200, duration: 4400 },
 };
 
+/** How he walks: one step after the other, each `STEP` ms. */
+export const WALK = ["walk-out", "walk-under", "walk-in", "walk-under"];
+export const STEP = 110;
+/** Curled up asleep, he breathes: this pair, every `BREATH` ms. */
+export const SLEEP = ["sleep", "sleep-breath"];
+export const BREATH = 3600;
+
+/**
+ * His pixels across a drawing: 76 sitting, 100 where he needs the room (walking, stretching,
+ * asleep). Either way he's 76 tall, on the ground.
+ */
+export const ART = 76;
+const WIDE_ART = 100;
+const WIDE = new Set([...WALK, ...SLEEP, "stretch"]);
+export const artWidth = (pose) => (WIDE.has(pose) ? WIDE_ART : ART);
+
 /** And what he does when he's petted, a different one each time: */
 export const PETS = {
   knead: { frames: ["knead", "knead-right"], period: 420, duration: 2400 },

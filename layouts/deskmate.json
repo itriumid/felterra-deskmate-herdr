@@ -100,7 +100,7 @@
       "set": {
         "small": { "dock": { "size": { "px": 112 } } },
         "medium": { "dock": { "size": { "px": 128 } } },
-        "large": { "dock": { "size": { "px": 148 } } }
+        "large": { "dock": { "size": { "px": 168 } } }
       }
     },
     "show_place": {

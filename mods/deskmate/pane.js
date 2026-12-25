@@ -12,7 +12,7 @@ import {
   measure,
   statusDot,
   options,
-  tompelImage,
+  tompelHead,
   onDeep,
   confirmDialog,
 } from "./kit.js";
@@ -102,7 +102,7 @@ export default class PaneBar {
       width -
       28 -
       BUTTONS.length * 22 -
-      (on ? 26 : 0) -
+      (on ? 34 : 0) -
       (pane?.branch ? measure(pane.branch) + 16 : 0) -
       24;
     return root(
@@ -151,11 +151,9 @@ export default class PaneBar {
       .when(on, (element) =>
         element.child(
           div()
+            .id("pane-tompel")
             .flex_none()
-            .w(22)
-            .h(22)
-            .overflow_hidden()
-            .child(tompelImage("rest", 38).ml(-8).mt(-2))
+            .child(tompelHead())
             .tooltip("Tompel is watching this one"),
         ),
       )

@@ -7,6 +7,7 @@ import { theme, layoutOptions, settings, shared, setShared, playSound, openOverl
 import { TEXT, BIG, LINE, measure, fit } from "./text.js";
 import { EDGE, BUTTON_HEIGHT, buttonWidth } from "./layout.js";
 import { runsOf } from "./art.js";
+import { ART, artWidth } from "./tompel.js";
 import { ACCENT_EDGE } from "./palette.js";
 import { formatClock, formatDate } from "./system.js";
 import { GAMES, gameWindow } from "./games/list.js";
@@ -224,16 +225,29 @@ export function statusDot(status, choices = {}) {
     : element;
 }
 
-/** One of Tompel's frames: `pose`, facing left (his default) or right. */
+/**
+ * One of Tompel's frames: `pose`, facing left (his default) or right, `size` px tall. Below his
+ * own 76 px it's the small Tompel, drawn for that size. A wide frame keeps his middle where a
+ * sitting one has it, and hangs over on both sides.
+ */
 export function tompelImage(pose, size, facingRight = false) {
-  return image(`${ASSETS}/img/tompel/${pose}${facingRight ? "-r" : ""}.png`)
-    .w(size)
-    .h(size);
+  const width = (size * artWidth(pose)) / ART;
+  const folder = size < ART ? "tompel/small" : "tompel";
+  return image(`${ASSETS}/img/${folder}/${pose}${facingRight ? "-r" : ""}.png`)
+    .w(width)
+    .h(size)
+    .ml((size - width) / 2);
 }
 
-/** Tompel's height in px for the size option: three-quarter, whole or one and a quarter of his art. */
+/** His head alone, for a title bar: 28 x 21 px. */
+export const tompelHead = () => image(`${ASSETS}/img/tompel/head.png`).w(28).h(21);
+
+/**
+ * Tompel's height in px for the size option. On a Retina screen each of his pixels is then exactly
+ * 3 (of the small drawing), 2 or 3 screen pixels; anything between them blurs.
+ */
 export function tompelSize() {
-  return { small: 57, medium: 76, large: 95 }[options().size] ?? 76;
+  return { small: 57, medium: 76, large: 114 }[options().size] ?? 76;
 }
 
 // Deskmate's own sounds, in sounds/<name>.mp3. Until a sound has a file, it borrows Herdr's

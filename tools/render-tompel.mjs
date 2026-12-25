@@ -6,34 +6,37 @@
 //
 // So there is one Tompel: change him in the app, then run this and commit the frames. Each frame
 // is his 76 x 76 art pixels (the canvas minus the empty margin left of him), drawn 4 screen
-// pixels to one of his, so Herdr can show him at any whole or three-quarter scale and stay sharp.
-// Every pose also comes mirrored (`-r`), facing the other way, for walking.
+// pixels to one of his, so Herdr can show him at 76 or 114 px and stay sharp on a Retina screen:
+// each of his pixels is then 2 or 3 of the screen's. The bodies the app doesn't have (walking,
+// stretching, curled up asleep) are 100 x 76, made in tompel-bodies.mjs around the app's drawing of
+// his head. Every pose also comes mirrored (`-r`), facing the other way, for walking.
+//
+// `small/` holds the same poses from the app's small Tompel, half the size and drawn for it, so at
+// 57 or 38 px each of his pixels is 3 or 2 of the screen's too, instead of falling between them.
+// `head.png` is the small one's head alone, for the title bar of the pane he's watching.
 
 import { mkdirSync, writeFileSync, readdirSync, rmSync } from "node:fs";
 import { execFileSync } from "node:child_process";
 import { deflateSync } from "node:zlib";
 import { dirname, resolve } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
+import { drawWide, WIDE_POSES } from "./tompel-bodies.mjs";
 
 const here = dirname(fileURLToPath(import.meta.url));
 const source = resolve(process.argv[2] ?? resolve(here, "../../felterra-deskmate"));
 const output = resolve(here, "../mods/deskmate/img/tompel");
-const { draw, RESTING, WIDTH, HEIGHT, COLORS } = await import(
-  pathToFileURL(resolve(source, "src/lib/art/tompel.ts")).href
-);
+const app = await import(pathToFileURL(resolve(source, "src/lib/art/tompel.ts")).href);
+const { draw, drawSmall, RESTING, WIDTH, HEIGHT, SMALL_WIDTH, SMALL_HEIGHT, COLORS } = app;
 
 const SCALE = 4;
 const CROP = { x: 20, y: 4, width: 76, height: 76 };
 
-// Every pose Deskmate for Herdr uses, named for what he's doing.
+// Every sitting pose Deskmate for Herdr uses, named for what he's doing.
 const POSES = {
   rest: {},
   blink: { eyes: "half" },
   happy: { eyes: "happy", mouth: "open", tail: 0.5 },
   alert: { look: [1, -1], ears: "twitch", mouth: "open", tail: -0.8 },
-  sleep: { eyes: "closed", head: 3, ears: "flat", tail: 0.6 },
-  "stomp-left": { leftPaw: "up", rightPaw: "down", head: 1 },
-  "stomp-right": { leftPaw: "down", rightPaw: "up", head: 1 },
   "look-left": { look: [-1, 0], tail: -0.5 },
   "look-right": { look: [1, 0], tail: 0.5 },
   "look-down": { look: [0, 1], head: 1 },
@@ -50,7 +53,6 @@ const POSES = {
   blep: { eyes: "happy", mouth: "tongue", tail: 0.6 },
   "high-five": { rightPaw: "up", eyes: "happy", mouth: "open", tail: 0.8 },
   // Idle antics.
-  stretch: { leftPaw: "down", rightPaw: "down", head: 3, eyes: "closed", mouth: "open" },
   "lick-paw": { rightPaw: "face", mouth: "tongue", eyes: "half", look: [1, 0] },
   "bird-left": { look: [-1, -1], ears: "twitch", tail: -1 },
   "bird-right": { look: [1, -1], tail: 1 },
@@ -152,14 +154,71 @@ function knitting(side) {
 }
 const PROPS = { "knit-left": knitting("left"), "knit-right": knitting("right") };
 
-/** The pose drawn, with its props painted on. */
-function art(name) {
-  const pixels = draw({ ...RESTING, ...POSES[name] });
+/** Copies `crop` out of a drawing `stride` pixels wide. */
+function cut(pixels, stride, crop) {
+  const out = new Uint8ClampedArray(crop.width * crop.height * 4);
+  for (let y = 0; y < crop.height; y++) {
+    const from = ((crop.y + y) * stride + crop.x) * 4;
+    out.set(pixels.subarray(from, from + crop.width * 4), y * crop.width * 4);
+  }
+  return { pixels: out, width: crop.width, height: crop.height };
+}
+
+/**
+ * Nothing may sit outside the crop, or he'd be cut off. `spare` columns left of it may be: small,
+ * the last pixel of his left whiskers is, since between them and his tail he's a pixel too wide.
+ */
+function checkInside(name, pixels, stride, height, crop, spare = 0) {
+  for (let y = 0; y < height; y++)
+    for (let x = 0; x < stride; x++) {
+      const inside =
+        x >= crop.x - spare && x < crop.x + crop.width && y >= crop.y && y < crop.y + crop.height;
+      if (!inside && pixels[(y * stride + x) * 4 + 3])
+        throw new Error(`pose ${name} draws outside the crop at ${x},${y}`);
+    }
+}
+
+/** A sitting pose drawn and cropped, whole or small, with its props painted on. */
+function sitting(name, small) {
+  const pose = { ...RESTING, ...POSES[name] };
+  const share = small ? 2 : 1;
+  const crop = Object.fromEntries(Object.entries(CROP).map(([key, value]) => [key, value / share]));
+  const [pixels, stride, height] = small
+    ? [drawSmall(pose), SMALL_WIDTH, SMALL_HEIGHT]
+    : [draw(pose), WIDTH, HEIGHT];
+  checkInside(name, pixels, stride, height, crop, small ? 1 : 0);
+  const drawing = cut(pixels, stride, crop);
+  // His props are painted in whole pixels; small, each pixel stands for two by two of them.
   PROPS[name]?.((x, y, [red, green, blue]) => {
-    if (x < 0 || y < 0 || x >= CROP.width || y >= CROP.height) return;
-    pixels.set([red, green, blue, 255], ((CROP.y + y) * WIDTH + CROP.x + x) * 4);
+    const [column, row] = [Math.floor(x / share), Math.floor(y / share)];
+    if (column < 0 || row < 0 || column >= crop.width || row >= crop.height) return;
+    drawing.pixels.set([red, green, blue, 255], (row * crop.width + column) * 4);
   });
-  return pixels;
+  return drawing;
+}
+
+/** His head alone, from the small drawing: all of it above his collar. */
+function head() {
+  const whole = draw(RESTING, ["ears", "head"]);
+  const little = drawSmall({ ...RESTING, tail: 1 }); // his tail out of the way
+  const [columns, rows] = [[], []];
+  for (let y = 0; y < SMALL_HEIGHT; y++)
+    for (let x = 0; x < SMALL_WIDTH; x++) {
+      const inside = [0, 1].some((dy) =>
+        [0, 1].some((dx) => whole[((2 * y + dy) * WIDTH + 2 * x + dx) * 4 + 3]),
+      );
+      if (!inside) little[(y * SMALL_WIDTH + x) * 4 + 3] = 0;
+      if (!little[(y * SMALL_WIDTH + x) * 4 + 3]) continue;
+      columns.push(x);
+      rows.push(y);
+    }
+  const [left, top] = [Math.min(...columns), Math.min(...rows)];
+  return cut(little, SMALL_WIDTH, {
+    x: left,
+    y: top,
+    width: Math.max(...columns) - left + 1,
+    height: Math.max(...rows) - top + 1,
+  });
 }
 
 function crc32(bytes) {
@@ -200,48 +259,48 @@ function png(width, height, rgba) {
   ]);
 }
 
-/** His art pixels in the crop, each SCALE x SCALE, optionally mirrored. */
-function frame(art, mirrored) {
-  const [width, height] = [CROP.width * SCALE, CROP.height * SCALE];
-  const out = new Uint8Array(width * height * 4);
-  for (let y = 0; y < CROP.height; y++) {
-    for (let x = 0; x < CROP.width; x++) {
-      const from = ((CROP.y + y) * WIDTH + CROP.x + (mirrored ? CROP.width - 1 - x : x)) * 4;
+/** A drawing as a PNG, each of its pixels SCALE x SCALE, optionally mirrored. */
+function frame({ pixels, width, height }, mirrored = false) {
+  const [across, down] = [width * SCALE, height * SCALE];
+  const out = new Uint8Array(across * down * 4);
+  for (let y = 0; y < height; y++) {
+    for (let x = 0; x < width; x++) {
+      const from = (y * width + (mirrored ? width - 1 - x : x)) * 4;
       for (let dy = 0; dy < SCALE; dy++) {
         for (let dx = 0; dx < SCALE; dx++)
-          out.set(art.subarray(from, from + 4), ((y * SCALE + dy) * width + x * SCALE + dx) * 4);
+          out.set(
+            pixels.subarray(from, from + 4),
+            ((y * SCALE + dy) * across + x * SCALE + dx) * 4,
+          );
       }
     }
   }
-  return png(width, height, out);
+  return png(across, down, out);
 }
 
-// Nothing may sit outside the crop, or he'd be cut off.
-for (const name of Object.keys(POSES)) {
-  const pixels = art(name);
-  for (let y = 0; y < HEIGHT; y++) {
-    for (let x = 0; x < WIDTH; x++) {
-      const inside =
-        x >= CROP.x && x < CROP.x + CROP.width && y >= CROP.y && y < CROP.y + CROP.height;
-      if (!inside && pixels[(y * WIDTH + x) * 4 + 3])
-        throw new Error(`pose ${name} draws outside the crop at ${x},${y}`);
-    }
-  }
+const names = [...Object.keys(POSES), ...Object.keys(WIDE_POSES)];
+let count = 0;
+const write = (folder, name, drawing, mirrored) => {
+  writeFileSync(resolve(folder, `${name}${mirrored ? "-r" : ""}.png`), frame(drawing, mirrored));
+  count++;
+};
+for (const small of [false, true]) {
+  const folder = small ? resolve(output, "small") : output;
+  // Everything is drawn before anything is replaced, so a pose that fails leaves the folder as it was.
+  const drawings = names.map((name) => [
+    name,
+    WIDE_POSES[name] ? drawWide(app, name, small) : sitting(name, small),
+  ]);
+  mkdirSync(folder, { recursive: true });
+  for (const file of readdirSync(folder)) if (file.endsWith(".png")) rmSync(resolve(folder, file));
+  for (const [name, drawing] of drawings)
+    for (const mirrored of [false, true]) write(folder, name, drawing, mirrored);
 }
-
-mkdirSync(output, { recursive: true });
-for (const file of readdirSync(output)) if (file.endsWith(".png")) rmSync(resolve(output, file));
-for (const name of Object.keys(POSES)) {
-  const pixels = art(name);
-  writeFileSync(resolve(output, `${name}.png`), frame(pixels, false));
-  writeFileSync(resolve(output, `${name}-r.png`), frame(pixels, true));
-}
+write(output, "head", head());
 let commit = "unknown";
 try {
   commit = execFileSync("git", ["-C", source, "rev-parse", "--short", "HEAD"], {
     encoding: "utf8",
   }).trim();
 } catch {}
-console.log(
-  `wrote ${Object.keys(POSES).length * 2} frames to ${output} from felterra-deskmate ${commit}`,
-);
+console.log(`wrote ${count} frames to ${output} from felterra-deskmate ${commit}`);

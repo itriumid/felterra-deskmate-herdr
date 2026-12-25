@@ -53,7 +53,22 @@ import {
   TILE_HEIGHT,
   TILE_PADDING,
 } from "./layout.js";
-import { decide, changes, line, key, withSince, pick, ANTICS, PETS } from "./tompel.js";
+import {
+  decide,
+  changes,
+  line,
+  key,
+  withSince,
+  pick,
+  artWidth,
+  ANTICS,
+  ART,
+  BREATH,
+  PETS,
+  SLEEP,
+  STEP,
+  WALK,
+} from "./tompel.js";
 
 /**
  * The right-click menu on a space or tab tile: a new one, rename (Herdr asks for the name) or close
@@ -298,7 +313,7 @@ export default class Dock {
     );
     const goal =
       state.spot === "corner" || !tile
-        ? width - PAD - size / 2
+        ? width - PAD - (size * artWidth(SLEEP[0])) / ART / 2
         : Math.round(tile.x + tile.width / 2);
     if (this.x === null) this.x = goal;
     if (goal !== this.x) {
@@ -306,8 +321,14 @@ export default class Dock {
       this.facingRight = goal > this.x;
       this.walkDuration = duration;
       this.walkUntil = now + duration;
+      this.walkFrom = now;
       this.x = goal;
-      cx.timer.after(duration + 20, (cx) => cx.notify());
+      // Each step is a drawing of its own, so the dock redraws at every step until he's there.
+      this.steps?.cancel?.();
+      this.steps = cx.timer.every(STEP, (cx) => {
+        if (Date.now() >= this.walkUntil) this.steps?.cancel?.();
+        cx.notify();
+      });
     }
     const walking = now < this.walkUntil;
 
@@ -532,7 +553,6 @@ export default class Dock {
         : null;
     const pose = move ? "move" : walking ? "walk" : breakTime ? "yawn" : state.pose;
     const top = tilesTop - 4 - size + 2; // sitting on the ledge
-    const step = walking ? 220 : state.pace;
     // Two frames take turns: opacity runs far past 0..1 so each switch is almost instant, and
     // the second frame's loop is the first's turned around, so only one is ever showing. (With
     // the first frame always drawn, its tail showed beside the second frame's.)
@@ -553,9 +573,12 @@ export default class Dock {
     if (move && move.frames.length > 1)
       [base, over] = pair(move.frames[0], move.frames[1], move.period);
     else if (move) base = tompelImage(move.frames[0], size, this.facingRight);
-    else if (pose === "knit") [base, over] = pair("knit-left", "knit-right", step);
-    else if (pose === "walk") [base, over] = pair("stomp-left", "stomp-right", step);
-    else if (pose === "rest") [base, over] = pair("rest", "blink", 4200, -60, 1);
+    else if (pose === "knit") [base, over] = pair("knit-left", "knit-right", state.pace);
+    else if (pose === "sleep") [base, over] = pair(...SLEEP, BREATH);
+    else if (pose === "walk") {
+      const step = Math.floor((Date.now() - this.walkFrom) / STEP) % WALK.length;
+      base = tompelImage(WALK[step], size, this.facingRight);
+    } else if (pose === "rest") [base, over] = pair("rest", "blink", 4200, -60, 1);
     else base = tompelImage(pose, size, this.facingRight);
     return div()
       .id("tompel")
@@ -566,7 +589,6 @@ export default class Dock {
       .w(size)
       .h(size)
       .cursor_pointer()
-      .when(walking, (element) => element.loop("top", { from: top, to: top - 3, period: 220 }))
       .when(state.level === 2 && !walking, (element) =>
         element.loop("top", { from: top, to: top - 4, period: 500 }),
       )
