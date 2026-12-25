@@ -51,11 +51,14 @@ export function balloonShape({ text, labels = [], room }) {
       stacked: true,
     };
   }
-  // The narrowest two lines that still hold every word.
+  // The narrowest two lines that still hold every word, whole.
+  const whole = text.split(" ").filter(Boolean).join(" ");
+  const holds = (width) => {
+    const lines = wrap(text, width);
+    return lines.length <= 2 && lines.join(" ") === whole;
+  };
   let width = words;
-  const whole = wrap(text, words).length <= 2;
-  while (whole && width - 4 > 0 && wrap(text, width - 4).length <= 2 && measure(text) > words)
-    width -= 4;
+  while (measure(text) > words && width - 4 > 0 && holds(width - 4)) width -= 4;
   const lines = wrap(text, width, 2);
   return {
     lines,

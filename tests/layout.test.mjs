@@ -57,6 +57,11 @@ test("a short line gets a small balloon, and buttons go under it only where it's
   assert.equal(balloonShape({ text: "claude is done.", labels: LABELS, room: 300 }).stacked, true);
 });
 
+test("a long name keeps every letter there's room for", () => {
+  const text = `${"W".repeat(35)} in Work finished.`;
+  assert.equal(balloonShape({ text, room: 1200 }).lines.join(" "), text);
+});
+
 test("a balloon with nothing to press is only its words", () => {
   const shape = balloonShape({ text: "claude in Work left.", room: 800 });
   assert.equal(shape.width, Math.ceil(measure("claude in Work left.")) + 20);
