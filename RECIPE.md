@@ -227,6 +227,8 @@ he walks. He never does anything to your work on his own.
 - **`toLocaleTimeString` ignores its options** in Herdr's runtime; the clock spells the time out.
 - **A remote agent can arrive with `since: null`** from an older core. The time Deskmate first saw
   that state stands in, so waits still add up and a later wait gets its own key.
+- **Itrium Pixel's "•" is a solid square.** Rounded off at that size, a dot has the same shape as
+  "+", so an agent at work beside a "+" tile read as another button.
 - **Herdr doesn't notice a save through a link.** After `./tools/install.sh` links the files, reload
   by touching the link: `touch -h ~/.config/herdr-app/mods/deskmate`.
 - **Sounds**: there are no recordings yet; the meow and chirp borrow Herdr's `blocked` and `done`
