@@ -33,8 +33,15 @@ export function dayName(at, now, style = "weekday") {
   return days === 0 ? "Today" : days === 1 ? "Yesterday" : formatDate(at, style);
 }
 
-/** Whether macOS's "Reduce motion" is on, from `defaults read … ReduceMotionEnabled`. */
-export const parseReduceMotion = (output) => String(output ?? "").trim() === "1";
+/**
+ * Whether macOS's "Reduce motion" is on, from what `defaults read … ReduceMotionEnabled` gave. It
+ * fails for a key that was never set, which is off; null means the read didn't settle it.
+ */
+export function parseReduceMotion({ code, stdout, stderr }) {
+  if (code !== 0) return /could not find key|does not exist/i.test(stderr ?? "") ? false : null;
+  const value = String(stdout ?? "").trim();
+  return value === "1" ? true : value === "0" ? false : null;
+}
 
 /** Whole percent of `part` in `whole`, from 0 to 100. */
 const percent = (part, whole) => Math.max(0, Math.min(100, Math.round((part / whole) * 100)));

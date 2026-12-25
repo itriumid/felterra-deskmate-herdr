@@ -259,7 +259,8 @@ faces the way he walks. He never does anything to your work on his own.
 - **Tompel's sizes are 57, 76 and 114 px** so he's sharp on a Retina screen: each of his pixels is
   then exactly 3 (of the small drawing), 2 or 3 screen pixels. Anything between them blurs.
 - **Reduce Motion doesn't reach mods.** `defaults read com.apple.Accessibility ReduceMotionEnabled`
-  answers 0 or 1, and fails on a Mac where it was never set; take that as off.
+  answers 0 or 1, and says it could not find the key on a Mac where it was never set; take that as
+  off. Any other failure settles nothing, so keep the last answer.
 - **Itrium Pixel has no box-drawing shapes.** Characters like ▯ or □ fall back to boxes, so draw
   icons from divs.
 - **Text sizes are multiples of the font's 11 px art** (16.5 and 33), so its pixels land on whole

@@ -525,11 +525,10 @@ export default class TopBar {
     this.next.motion = now + MOTION_EVERY;
     cx.spawn(async () => {
       const key = ["read", "com.apple.Accessibility", "ReduceMotionEnabled"];
-      const still = await exec("defaults", key).then(
-        (result) => parseReduceMotion(result.stdout),
-        () => false, // never set on this Mac
-      );
-      if (still !== (shared("deskmate.still") === true)) setShared("deskmate.still", still);
+      const still = await exec("defaults", key).then(parseReduceMotion, () => null);
+      // Without an answer the last one stands: a failed read mustn't set things moving again.
+      if (still !== null && still !== (shared("deskmate.still") === true))
+        setShared("deskmate.still", still);
       this.busy.motion = false;
     });
   }

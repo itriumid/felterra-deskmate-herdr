@@ -48,9 +48,16 @@ test("a note's day is today, yesterday or a date", () => {
 });
 
 test("reduced motion is on only when macOS says so", () => {
-  assert.equal(parseReduceMotion("1\n"), true);
-  assert.equal(parseReduceMotion("0\n"), false);
-  assert.equal(parseReduceMotion(""), false);
+  assert.equal(parseReduceMotion({ code: 0, stdout: "1\n", stderr: "" }), true);
+  assert.equal(parseReduceMotion({ code: 0, stdout: "0\n", stderr: "" }), false);
+  const missing =
+    "Error: Could not find key 'ReduceMotionEnabled' in domain 'com.apple.Accessibility'.";
+  assert.equal(parseReduceMotion({ code: 1, stdout: "", stderr: missing }), false);
+});
+
+test("a read that settles nothing about reduced motion says so", () => {
+  assert.equal(parseReduceMotion({ code: 1, stdout: "", stderr: "Killed: 9" }), null);
+  assert.equal(parseReduceMotion({ code: 0, stdout: "", stderr: "" }), null);
 });
 
 test("sizes keep one decimal only under 10 GB", () => {
