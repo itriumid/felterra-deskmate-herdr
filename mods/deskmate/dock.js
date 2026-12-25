@@ -1,7 +1,7 @@
 // The dock: the desk's bottom edge. Spaces are tiles (name, their agents' state), then a + for a
 // new space, the shown space's tabs (name, branch, state), and a + for a new tab. Tompel lives on
 // top of the tiles and walks to whatever needs you (tompel.js decides; this draws). His speech
-// balloon sits beside him on the same ledge, so it never covers your work.
+// balloon sits beside him on the same ledge, so it never covers your work or the tiles.
 //
 // Tiles are laid out here to the pixel (kit.measure), not by flexbox, so the dock knows where
 // every tile's middle is and Tompel can walk to it. They keep to one row, the one Tompel sits
@@ -41,13 +41,19 @@ import {
   sound,
   note,
   quiet,
-  setQuiet,
   panel,
+  sprite,
 } from "./kit.js";
 import { tabLabel } from "./labels.js";
+import {
+  balloonShape,
+  tileWidth,
+  BUTTON_GAP,
+  TILE_GAP,
+  TILE_HEIGHT,
+  TILE_PADDING,
+} from "./layout.js";
 import { decide, changes, line, key, withSince, pick, ANTICS, PETS } from "./tompel.js";
-
-const TILE_HEIGHT = 30;
 
 /**
  * The right-click menu on a space or tab tile: a new one, rename (Herdr asks for the name) or close
@@ -64,7 +70,14 @@ const tileMenu = (items) =>
 const GAP = 6;
 const PAD = 10;
 const WALK_SPEED = 0.32; // px per ms
-const BALLOON_WIDTH = 420;
+const BALLOON_NAME = 130; // px a space's or tab's name gets in the balloon
+/**
+ * The balloon's tail, 2 px cells pointing left at him: "#" is its outline, "o" its face. The last
+ * column lies over the panel's own outline and opens it.
+ */
+const TAIL = ["...##", "..#oo", ".#ooo", "#oooo", ".#ooo", "..#oo", "...##"];
+const TAIL_CELL = 2;
+const TAIL_WIDTH = 4 * TAIL_CELL; // what shows outside the panel
 
 export default class Dock {
   init(_properties, cx) {
@@ -120,7 +133,7 @@ export default class Dock {
     const narrow = width < 900;
     const spaceName = narrow ? 180 : 270;
     const tabName = narrow ? 120 : 210;
-    const dot = (status) => (hasDot(status) ? DOT_WIDTH + 6 : 0);
+    const mark = (status) => (hasDot(status) ? DOT_WIDTH : 0);
     const spaceTile = (space, nameWidth) => {
       const name = fit(space.name, nameWidth);
       return {
@@ -128,7 +141,7 @@ export default class Dock {
         id: space.id,
         space: space,
         name,
-        width: Math.ceil(8 + dot(space.status) + measure(name) + 8),
+        width: tileWidth(name, mark(space.status)),
       };
     };
     // A tab's branch is the one its focused pane is on, else its first pane's that has one.
@@ -142,7 +155,12 @@ export default class Dock {
       const name = fit(label, nameWidth);
       const paneBranch = branchWidth ? branchOf(tab) : null;
       const branch = paneBranch && paneBranch !== label ? fit(paneBranch, branchWidth) : "";
-      const width = 8 + dot(tab.status) + measure(name) + (branch ? 8 + measure(branch) : 0) + 8;
+      // Flat, so it has no outline at its sides, only its padding.
+      const width =
+        2 * TILE_PADDING +
+        (mark(tab.status) ? mark(tab.status) + TILE_GAP : 0) +
+        measure(name) +
+        (branch ? TILE_GAP + measure(branch) : 0);
       return { kind: "tab", id: tab.id, tab, name, branch, width: Math.ceil(width) };
     };
     const tabs = list.find((space) => space.active)?.tabs ?? [];
@@ -155,7 +173,7 @@ export default class Dock {
     // same, so each says what it makes, unless the screen is narrow.
     const newTile = (id, what, command) => {
       const name = narrow ? "+" : `+ ${what}`;
-      const width = Math.max(TILE_HEIGHT, Math.ceil(measure(name) + 16));
+      const width = Math.max(TILE_HEIGHT, tileWidth(name));
       return { kind: "new", id, name, command, tip: `New ${what.toLowerCase()}`, width };
     };
     const newSpace = newTile("new-space", "Space", "space.new");
@@ -169,7 +187,7 @@ export default class Dock {
       // the + tiles; then the rest in order while there's room.
       const must = (tile) =>
         tile.kind === "space" ? tile.space.active || tile.space.id === want : tile.tab.active;
-      const moreWidth = Math.ceil(measure(`${tiles.length} more`) + 16);
+      const moreWidth = tileWidth(`${tiles.length} more`);
       const budget = room - newWidth - moreWidth - GAP;
       let kept = tiles.filter(must);
       for (let squeeze = 0.9; span(kept) > budget && squeeze > 0.15; squeeze -= 0.1) {
@@ -190,7 +208,7 @@ export default class Dock {
       const hidden = tiles.filter((tile) => !byId.has(tile.id));
       if (hidden.length) {
         const name = `${hidden.length} more`;
-        row.push({ kind: "more", id: "more", name, hidden, width: Math.ceil(measure(name) + 16) });
+        row.push({ kind: "more", id: "more", name, hidden, width: tileWidth(name) });
       }
     }
     const isSpace = (tile) => tile.kind === "space";
@@ -319,7 +337,7 @@ export default class Dock {
           tiles.map((tile) => this.tile(tile, tilesTop + tile.row * (TILE_HEIGHT + 4), state)),
         )
         .child(this.notesButton(width, tilesTop))
-        .child(this.balloon(cx, state, tilesTop, width, size))
+        .children(this.balloon(state, tilesTop, width, size))
         .child(this.tompel(state, walking, tilesTop, size))
     );
   }
@@ -377,8 +395,9 @@ export default class Dock {
     if (tile.kind === "tab") {
       const on = tile.tab.active;
       return base
-        .px(8)
-        .gap(6)
+        .px(TILE_PADDING)
+        .gap(TILE_GAP)
+        .whitespace_nowrap()
         .bg(on ? palette.selected : "#00000000")
         .border_b(2)
         .border_color(on ? accentLine() : "#00000000")
@@ -411,8 +430,9 @@ export default class Dock {
       .size_full()
       .flex()
       .items_center()
-      .px(8)
-      .gap(6)
+      .px(TILE_PADDING)
+      .gap(TILE_GAP)
+      .whitespace_nowrap()
       .when(hasDot(space.status), (element) =>
         element.child(statusDot(space.status, { onAccent: space.active })),
       )
@@ -424,7 +444,7 @@ export default class Dock {
     return panel(inner, {
       shadow: 2,
       background: space.active ? palette.accent : palette.surface,
-      edge: space.active ? palette.accent : palette.border,
+      edge: space.active ? accentLine() : palette.border,
     })
       .id(`tile-${tile.id}`)
       .absolute()
@@ -626,13 +646,14 @@ export default class Dock {
     cx.timer.after(duration + 20, (cx) => cx.notify());
   }
 
-  balloon(cx, state, tilesTop, width, size) {
+  /** His balloon, if he has something to say: its panel, and the tail that points at him. */
+  balloon(state, tilesTop, width, size) {
     const palette = colors();
     const now = Date.now();
     let text = null;
     let actions = [];
     if (state.balloon && state.agent) {
-      text = line(state.agent, state.level);
+      text = line(state.agent, state.level, (name) => fit(name, BALLOON_NAME));
       const agent = state.agent;
       actions = [
         [
@@ -654,34 +675,56 @@ export default class Dock {
     } else if (this.passing && now < this.passing.until) {
       text = this.passing.text;
     }
-    if (!text || quiet()) return div();
-    const balloonWidth = Math.min(BALLOON_WIDTH, width - size - PAD * 4);
+    if (!text || quiet()) return [];
+    // Beside him, on whichever side has more room, and on the ledge: never over the tiles.
     const onRight = this.x < width / 2;
-    const left = onRight ? this.x + size / 2 + 6 : this.x - size / 2 - 6 - balloonWidth;
-    const top = Math.max(4, tilesTop - 4 - 80);
-    const body = div()
+    const near = this.x + (onRight ? 1 : -1) * (size / 2 + TAIL_WIDTH);
+    const shape = balloonShape({
+      text,
+      labels: actions.map(([label]) => label),
+      room: Math.round(onRight ? width - PAD - near : near - PAD),
+    });
+    const left = Math.round(onRight ? near : near - shape.width);
+    const top = tilesTop - 4 - 3 - shape.height;
+    const buttons = div()
       .flex()
-      .flex_col()
-      .gap(6)
-      .p(8)
-      .child(div().child(text))
-      .when(actions.length > 0, (element) =>
-        element.child(
-          div()
-            .flex()
-            .gap(6)
-            .children(
-              actions.map(([label, action, primary], index) =>
-                button(`balloon-${index}`, label, action, { primary }),
-              ),
-            ),
+      .flex_none()
+      .gap(BUTTON_GAP)
+      .children(
+        actions.map(([label, action, primary], index) =>
+          button(`balloon-${index}`, label, action, { primary }),
         ),
       );
-    return panel(body, { id: "balloon", background: palette.popover, shadow: 3, fill: false })
+    const words = div()
+      .flex_1()
+      .whitespace_nowrap()
+      .children(shape.lines.map((entry) => div().child(entry)));
+    const body = div()
+      .size_full()
+      .px(8)
+      .py(6)
+      .flex()
+      .when(shape.stacked, (element) => element.flex_col().gap(4))
+      .when(!shape.stacked, (element) => element.items_center().gap(12))
+      .child(words)
+      .when(actions.length > 0, (element) => element.child(buttons));
+    const balloon = panel(body, { background: palette.popover, shadow: 3 })
+      .id("balloon")
       .absolute()
-      .left(Math.round(left))
+      .left(left)
       .top(top)
-      .w(balloonWidth)
-      .on_mouse_down("left", (_event, cx) => cx.stop_propagation());
+      .w(shape.width)
+      .h(shape.height)
+      .on_mouse_down("left", (_event, cx) => cx.stop_propagation())
+      .when(shape.lines.at(-1).endsWith("…"), (element) => element.tooltip(text));
+    const face = { "#": palette.border, o: palette.popover };
+    const tail = div()
+      .absolute()
+      .left(onRight ? left - TAIL_WIDTH : left + shape.width - TAIL_CELL)
+      .top(top + Math.round(shape.height / 2) - TAIL.length)
+      .w(TAIL[0].length * TAIL_CELL)
+      .h(TAIL.length * TAIL_CELL)
+      .children(sprite(TAIL, face, TAIL_CELL, !onRight));
+    return [balloon, tail];
   }
 }

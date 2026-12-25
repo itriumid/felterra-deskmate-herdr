@@ -4,21 +4,17 @@
 
 import { div, image } from "gpui-kit";
 import { theme, layoutOptions, settings, shared, setShared, playSound, openOverlay } from "herdr";
-import { ADVANCES, SPACE, LINE_HEIGHT } from "./metrics.js";
+import { TEXT, BIG, LINE, measure, fit } from "./text.js";
+import { EDGE, BUTTON_HEIGHT, buttonWidth } from "./layout.js";
+import { runsOf } from "./art.js";
 import { ACCENT_EDGE } from "./palette.js";
 import { formatClock, formatDate } from "./system.js";
 import { GAMES, gameWindow } from "./games/list.js";
 
+export { TEXT, BIG, LINE, measure, fit };
+
 export const FONT = "Itrium Pixel";
 export const ASSETS = "mods/deskmate";
-/**
- * Text sizes: the font is 11 px tall, so 16.5 is one and a half times its art and 33 is three
- * times. On a Retina (2x) screen each font pixel lands on exactly 3 or 6 screen pixels, so the
- * pixel edges stay sharp. LINE is the line height that goes with TEXT.
- */
-export const TEXT = 16.5;
-export const BIG = 33;
-export const LINE = 20;
 
 /** How wide Tompel's confirmation is: his picture and two lines of words at 16.5 px. */
 export const CONFIRM_WIDTH = 480;
@@ -72,27 +68,6 @@ export function options() {
 }
 export const dark = () => Boolean(settings()?.dark);
 
-/** How wide `text` is in Itrium Pixel at `size` px. */
-export function measure(text, size = TEXT) {
-  let width = 0;
-  for (const character of String(text ?? ""))
-    width += character === " " ? SPACE : (ADVANCES[character] ?? ADVANCES["?"]);
-  return (width * size) / LINE_HEIGHT;
-}
-
-/** `text` cut to fit `width` px, with an ellipsis. */
-export function fit(text, width, size = TEXT) {
-  text = String(text ?? "");
-  if (measure(text, size) <= width) return text;
-  const dots = measure("…", size);
-  let out = "";
-  for (const character of text) {
-    if (measure(out + character, size) + dots > width) break;
-    out += character;
-  }
-  return out + "…";
-}
-
 /** The root of every role: the font, text size and text color (the theme's, unless given). */
 export function root(element, color) {
   return element
@@ -109,7 +84,9 @@ export const day = (date) => formatDate(date, options().date_format);
 
 /**
  * A pixel panel: a 2 px outline, a 1 px highlight inside its top edge, and a hard 3 px shadow
- * down and right, the way pixel-art interfaces draw depth. `inner` is the content element.
+ * down and right, the way pixel-art interfaces draw depth. `inner` is the content element. On the
+ * accent the highlight is a paler accent: the theme's raised color is darker than it in dark mode,
+ * and drew a line across the tile.
  */
 export function panel(inner, choices = {}) {
   const palette = colors();
@@ -134,7 +111,7 @@ export function panel(inner, choices = {}) {
         .w_full()
         .when(choices.fill !== false, (element) => element.h_full())
         .bg(choices.background ?? palette.surface)
-        .border(2)
+        .border(EDGE)
         .border_color(choices.edge ?? palette.border)
         .child(
           div()

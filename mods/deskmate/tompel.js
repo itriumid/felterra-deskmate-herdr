@@ -167,13 +167,16 @@ export function changes(before, after) {
   return out;
 }
 
-/** What Tompel says in his balloon about an agent. */
-export function line(agent, level = 0) {
+/**
+ * What Tompel says in his balloon about an agent. `shorten` cuts a long space or tab name, so
+ * what he has to say about it isn't what gets cut.
+ */
+export function line(agent, level = 0, shorten = (name) => name) {
   const who = agent.program?.name ?? agent.app ?? "Your agent";
   const where =
     agent.tab_name && agent.tab_name !== String(agent.tab_index)
-      ? `${agent.space_name} › ${agent.tab_name}`
-      : agent.space_name;
+      ? `${shorten(agent.space_name)} › ${shorten(agent.tab_name)}`
+      : shorten(agent.space_name);
   if (agent.status === "blocked") {
     return [
       `${who} in ${where} is waiting for you.`,
