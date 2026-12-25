@@ -9,8 +9,9 @@
 
 import { div } from "gpui-kit";
 import { agents, checking } from "herdr";
-import { colors, button, tompelImage, accentLine, BIG } from "../kit.js";
-import { gameFrame } from "./frame.js";
+import { colors, tompelImage, accentLine, best, keepBest, sprite } from "../kit.js";
+import { gameCard, gameFrame, bestSoFar } from "./frame.js";
+import { hills, joined } from "./art.js";
 import {
   GRANARY_X,
   WAVE_PAUSE,
@@ -22,12 +23,29 @@ import {
   accuracy,
   letterOf,
 } from "./harvest-rules.js";
-import { cellsOf, sizeOf } from "./harvest-art.js";
+import { COLORS, DRAWINGS, sizeOf } from "./harvest-art.js";
 
 const CELL = 3;
 const TICK = 33;
 const SKY = "#bfe0e8";
-const HILLS = "#8fb59a";
+const HILL_CELL = 4;
+/** The hills behind the terraces, the far ones first: a color, and the waves that shape them. */
+const HILLS = [
+  {
+    color: "#a6c8b4",
+    waves: [
+      { height: 4, length: 54, shift: 20 },
+      { height: 2, length: 21, shift: 3 },
+    ],
+  },
+  {
+    color: "#8fb59a",
+    waves: [
+      { height: 3, length: 38, shift: 0 },
+      { height: 2, length: 17, shift: 8 },
+    ],
+  },
+];
 // The terraces, top to bottom, each a step lower and nearer, with a darker lip of earth.
 const TERRACES = ["#a9cf7a", "#9cc46e", "#8fba63", "#82b058", "#76a64e"];
 const LIP = "#5f8740";
@@ -37,30 +55,10 @@ const SACK = "#e6d3a3";
 
 const stateOf = (agent) => `${agent.address}:${agent.status}:${agent.since ?? agent.seq}`;
 
-/** A pest's drawing as one element of cells, `CELL` pixels each. */
-function sprite(kind, frame, facingRight) {
-  const { columns, rows } = sizeOf(kind);
-  return div()
-    .relative()
-    .w(columns * CELL)
-    .h(rows * CELL)
-    .children(
-      cellsOf(kind, frame, facingRight).map(([x, y, color]) =>
-        div()
-          .absolute()
-          .left(x * CELL)
-          .top(y * CELL)
-          .w(CELL)
-          .h(CELL)
-          .bg(color),
-      ),
-    );
-}
-
 export default class Harvest {
   init(_properties, cx) {
     this.state = "ready"; // ready | playing | over
-    this.best = 0;
+    this.record = false; // the last round beat the best
     this.size = { width: 500, height: 372 };
     this.focus = cx.focus_handle();
     this.field = null;
@@ -90,7 +88,7 @@ export default class Harvest {
   stop(why) {
     this.state = "over";
     this.why = why;
-    this.best = Math.max(this.best, this.field.score);
+    this.record = keepBest("harvest", this.field.score);
     this.task?.cancel?.();
   }
 
@@ -150,22 +148,17 @@ export default class Harvest {
         .w_full()
         .h(top + 4)
         .bg(SKY),
-      div()
-        .absolute()
-        .left(0)
-        .top(top - 14)
-        .w(width * 0.55)
-        .h(22)
-        .bg(HILLS)
-        .rounded(40),
-      div()
-        .absolute()
-        .left(width * 0.4)
-        .top(top - 20)
-        .w(width * 0.7)
-        .h(28)
-        .bg(HILLS)
-        .rounded(40),
+      ...HILLS.flatMap(({ color, waves }) =>
+        joined(hills(Math.ceil(width / HILL_CELL), waves)).map(([column, count, blocks]) =>
+          div()
+            .absolute()
+            .left(column * HILL_CELL)
+            .top(top - blocks * HILL_CELL)
+            .w(count * HILL_CELL)
+            .h(blocks * HILL_CELL)
+            .bg(color),
+        ),
+      ),
     ];
     TERRACES.forEach((color, index) => {
       const y = top + index * band;
@@ -269,8 +262,8 @@ export default class Harvest {
         div()
           .absolute()
           .left(18)
-          .top(floor - 104)
-          .child(tompelImage(pose, 40, true)),
+          .top(floor - 98)
+          .child(tompelImage(pose, 38, true)),
       );
   }
 
@@ -290,7 +283,7 @@ export default class Harvest {
       .w(columns * CELL)
       .h(rows * CELL)
       .opacity(fade)
-      .child(sprite(pest.kind, frame, leaving));
+      .children(sprite(DRAWINGS[pest.kind][frame], COLORS[pest.kind], CELL, leaving));
     if (pest.leaving === "stole")
       element = element.child(div().absolute().left(-6).top(-8).w(10).h(10).bg(SACK));
     if (leaving) return [element];
@@ -361,64 +354,35 @@ export default class Harvest {
             ),
         );
     }
-    if (this.state !== "playing")
-      scene = scene.child(
-        div()
-          .absolute()
-          .left(0)
-          .top(0)
-          .size_full()
-          .flex()
-          .items_center()
-          .justify_center()
-          .child(this.card(palette)),
-      );
+    if (this.state !== "playing") scene = scene.child(this.card());
     const status =
       this.state === "playing"
         ? `${field.score} · wave ${field.wave.number} · ${"•".repeat(field.sacks)}`
-        : this.best
-          ? `Best ${this.best}`
-          : "";
+        : bestSoFar("harvest");
     return gameFrame("harvest", status, scene);
   }
 
   /** The card over the field before a round and after it. */
-  card(palette) {
+  card() {
     const field = this.field;
     const over = this.state === "over";
     const lines = over
       ? [
           `Wave ${field.wave.number} · ${field.shooed} shooed · ${Math.round(accuracy(field) * 100)}% right`,
           this.why,
-          field.score >= this.best && field.score > 0 ? "A new best." : `Best: ${this.best}`,
+          this.record ? "A new best." : `Best: ${best("harvest")}`,
         ]
       : [
           "Type the word on a pest to shoo it off.",
           "Backspace starts a word over.",
           "Keep three sacks of rice in the granary.",
         ];
-    return div()
-      .flex()
-      .flex_col()
-      .items_center()
-      .gap(8)
-      .px(20)
-      .py(14)
-      .bg(palette.popover)
-      .border(1)
-      .border_color(palette.border)
-      .text_color(palette.foreground)
-      .child(
-        div()
-          .text_size(BIG)
-          .line_height("36px")
-          .child(over ? `${field.score} points` : "Harvest Watch"),
-      )
-      .children(lines.filter(Boolean).map((line) => div().text_color(palette.muted).child(line)))
-      .child(
-        button("harvest-go", over ? "Again" : "Start", (_event, cx) => this.start(cx), {
-          primary: true,
-        }),
-      );
+    return gameCard({
+      id: "harvest-go",
+      heading: over ? `${field.score} points` : "Harvest Watch",
+      lines,
+      action: over ? "Again" : "Start",
+      start: (cx) => this.start(cx),
+    });
   }
 }

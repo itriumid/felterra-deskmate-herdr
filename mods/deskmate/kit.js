@@ -4,21 +4,18 @@
 
 import { div, image } from "gpui-kit";
 import { theme, layoutOptions, settings, shared, setShared, playSound, openOverlay } from "herdr";
-import { ADVANCES, SPACE, LINE_HEIGHT } from "./metrics.js";
+import { TEXT, BIG, LINE, measure, fit } from "./text.js";
+import { EDGE, BUTTON_HEIGHT, buttonWidth } from "./layout.js";
+import { runsOf } from "./art.js";
+import { ART, artWidth } from "./tompel.js";
 import { ACCENT_EDGE } from "./palette.js";
 import { formatClock, formatDate } from "./system.js";
 import { GAMES, gameWindow } from "./games/list.js";
 
+export { TEXT, BIG, LINE, measure, fit };
+
 export const FONT = "Itrium Pixel";
 export const ASSETS = "mods/deskmate";
-/**
- * Text sizes: the font is 11 px tall, so 16.5 is one and a half times its art and 33 is three
- * times. On a Retina (2x) screen each font pixel lands on exactly 3 or 6 screen pixels, so the
- * pixel edges stay sharp. LINE is the line height that goes with TEXT.
- */
-export const TEXT = 16.5;
-export const BIG = 33;
-export const LINE = 20;
 
 /** How wide Tompel's confirmation is: his picture and two lines of words at 16.5 px. */
 export const CONFIRM_WIDTH = 480;
@@ -65,33 +62,16 @@ export function options() {
     show_battery: preferences.show_battery ?? false,
     meters: preferences.meters ?? "text",
     refresh: preferences.refresh ?? "5",
-    // Off unless asked for: Herdr doesn't pass on the system's reduced-motion setting, so motion
-    // waits for someone to want it.
-    animations: preferences.animations ?? false,
+    animations: preferences.animations ?? true,
   };
 }
+/**
+ * Whether anything may move: the animations setting, unless macOS is set to reduce motion, which
+ * the top bar looks up (Herdr doesn't pass it on) and shares. The games move either way: a game
+ * that holds still isn't one, and it only opens when asked.
+ */
+export const moving = () => options().animations && shared("deskmate.still") !== true;
 export const dark = () => Boolean(settings()?.dark);
-
-/** How wide `text` is in Itrium Pixel at `size` px. */
-export function measure(text, size = TEXT) {
-  let width = 0;
-  for (const character of String(text ?? ""))
-    width += character === " " ? SPACE : (ADVANCES[character] ?? ADVANCES["?"]);
-  return (width * size) / LINE_HEIGHT;
-}
-
-/** `text` cut to fit `width` px, with an ellipsis. */
-export function fit(text, width, size = TEXT) {
-  text = String(text ?? "");
-  if (measure(text, size) <= width) return text;
-  const dots = measure("…", size);
-  let out = "";
-  for (const character of text) {
-    if (measure(out + character, size) + dots > width) break;
-    out += character;
-  }
-  return out + "…";
-}
 
 /** The root of every role: the font, text size and text color (the theme's, unless given). */
 export function root(element, color) {
@@ -109,7 +89,9 @@ export const day = (date) => formatDate(date, options().date_format);
 
 /**
  * A pixel panel: a 2 px outline, a 1 px highlight inside its top edge, and a hard 3 px shadow
- * down and right, the way pixel-art interfaces draw depth. `inner` is the content element.
+ * down and right, the way pixel-art interfaces draw depth. `inner` is the content element. On the
+ * accent the highlight is a paler accent: the theme's raised color is darker than it in dark mode,
+ * and drew a line across the tile. `choices.hover`: the face's color under the pointer.
  */
 export function panel(inner, choices = {}) {
   const palette = colors();
@@ -134,8 +116,11 @@ export function panel(inner, choices = {}) {
         .w_full()
         .when(choices.fill !== false, (element) => element.h_full())
         .bg(choices.background ?? palette.surface)
-        .border(2)
+        .border(EDGE)
         .border_color(choices.edge ?? palette.border)
+        .when(Boolean(choices.hover), (element) =>
+          element.hover((style) => style.bg(choices.hover).border_color(palette.foreground)),
+        )
         .child(
           div()
             .absolute()
@@ -143,31 +128,52 @@ export function panel(inner, choices = {}) {
             .left(0)
             .w_full()
             .h(1)
-            .bg(choices.highlight ?? palette.raised),
+            .bg(choices.background === palette.accent ? "#ffffff73" : palette.raised),
         )
         .child(inner),
     );
 }
 
-/** A small pixel button: text or an icon, with a hover state. */
+/**
+ * A pixel drawing (art.js) as elements, each cell `cell` px: `palette` gives its characters their
+ * colors. They're placed from the top left of whatever box they're put in.
+ */
+export const sprite = (rows, palette, cell, mirrored = false) =>
+  runsOf(rows, mirrored).map(([column, row, length, character]) =>
+    div()
+      .absolute()
+      .left(column * cell)
+      .top(row * cell)
+      .w(length * cell)
+      .h(cell)
+      .bg(palette[character]),
+  );
+
+/**
+ * A small pixel button. Under the pointer its outline turns to the ring color and its face steps
+ * up a shade (the theme's own hover color is the shade it already has). `choices.chosen`: the
+ * keyboard is on it, so it wears the ring too.
+ */
 export function button(id, label, onClick, choices = {}) {
   const palette = colors();
-  const width = choices.width ?? Math.ceil(measure(label) + 16);
+  const edge = choices.primary ? accentLine() : palette.border;
   return div()
     .id(id)
+    .role("button")
+    .accessibility_label(label)
     .flex_none()
-    .h(choices.height ?? 24)
-    .w(width)
+    .h(choices.height ?? BUTTON_HEIGHT)
+    .w(choices.width ?? buttonWidth(label))
     .flex()
     .items_center()
     .justify_center()
     .bg(choices.primary ? palette.accent : palette.raised)
     .text_color(choices.primary ? palette.accent_foreground : palette.foreground)
-    .border(1)
-    .border_color(choices.primary ? palette.accent : palette.border)
+    .border(choices.chosen ? 2 : 1)
+    .border_color(choices.chosen ? palette.foreground : edge)
     .cursor_pointer()
     .hover((style) =>
-      style.bg(choices.primary ? palette.accent : palette.hover).border_color(palette.ring),
+      style.bg(choices.primary ? palette.accent : palette.border).border_color(palette.foreground),
     )
     .on_mouse_down("left", (_event, cx) => cx.stop_propagation())
     .on_click((event, cx) => {
@@ -203,6 +209,10 @@ export const onDeep = () => (dark() ? colors().accent_foreground : colors().soli
 
 /** Each status has its own glyph, so it doesn't rest on color alone. */
 const GLYPH = { working: "•", blocked: "!", done: "✓", idle: "–" };
+/** The statuses in words, for a screen reader. */
+const STATUS_WORDS = { working: "working", blocked: "needs you", done: "done", idle: "idle" };
+export const withStatus = (name, status) =>
+  STATUS_WORDS[status] ? `${name}, ${STATUS_WORDS[status]}` : name;
 
 /**
  * A status glyph, pixel style, in its status color. `o.onAccent`: it sits on the pink accent,
@@ -221,50 +231,82 @@ export function statusDot(status, choices = {}) {
     .justify_center()
     .text_color(choices.onAccent ? colors().accent_foreground : statusColor(status))
     .child(glyph ?? "");
-  return status === "blocked" && choices.pulse !== false
+  return status === "blocked" && choices.pulse !== false && moving()
     ? element.loop("opacity", { from: 0.35, to: 1, period: 900 })
     : element;
 }
 
-/** One of Tompel's frames: `pose`, facing left (his default) or right. */
+/**
+ * One of Tompel's frames: `pose`, facing left (his default) or right, `size` px tall. Below his
+ * own 76 px it's the small Tompel, drawn for that size. A wide frame keeps his middle where a
+ * sitting one has it, and hangs over on both sides.
+ */
 export function tompelImage(pose, size, facingRight = false) {
-  return image(`${ASSETS}/img/tompel/${pose}${facingRight ? "-r" : ""}.png`)
-    .w(size)
-    .h(size);
+  const width = (size * artWidth(pose)) / ART;
+  const folder = size < ART ? "tompel/small" : "tompel";
+  return image(`${ASSETS}/img/${folder}/${pose}${facingRight ? "-r" : ""}.png`)
+    .w(width)
+    .h(size)
+    .ml((size - width) / 2);
 }
 
-/** Tompel's height in px for the size option: three-quarter, whole or one and a quarter of his art. */
+/** His head alone, for a title bar: 28 x 21 px. */
+export const tompelHead = () => image(`${ASSETS}/img/tompel/head.png`).w(28).h(21);
+
+/**
+ * Tompel's height in px for the size option. On a Retina screen each of his pixels is then exactly
+ * 3 (of the small drawing), 2 or 3 screen pixels; anything between them blurs.
+ */
 export function tompelSize() {
-  return { small: 57, medium: 76, large: 95 }[options().size] ?? 76;
+  return { small: 57, medium: 76, large: 114 }[options().size] ?? 76;
 }
 
-// Deskmate's own sounds, in sounds/<name>.mp3. Until a sound has a file, it borrows Herdr's
-// attention sound that fits it.
-const SOUNDS = new Set();
-const BORROWED = { meow: "blocked", chirp: "done" };
-
-/** Plays one of Deskmate's sounds if the person wants them. */
+/** Plays one of Tompel's sounds (tompel.js's SOUNDS) if the person wants them. */
 export function sound(name) {
-  if (!options().sounds) return;
-  playSound(SOUNDS.has(name) ? `${ASSETS}/sounds/${name}.mp3` : (BORROWED[name] ?? "done"));
+  if (options().sounds) playSound(`${ASSETS}/sounds/${name}.mp3`);
 }
 
-/** Tompel's notes: what he noticed, newest first, kept across restarts (at most 50). */
+/**
+ * Tompel's notes: what he noticed, newest first, kept across restarts (at most 50). One about an
+ * agent keeps the agent's terminal, so the note can take you there.
+ */
 export const notes = () => shared("deskmate.notes") ?? [];
-export function note(text, kind = "info") {
-  const list = [{ text, kind, at: Date.now() }, ...notes()].slice(0, 50);
-  setShared("deskmate.notes", list);
+export function note(text, kind = "info", agent = null) {
+  const entry = { text, kind, at: Date.now(), terminal: agent?.address ?? null };
+  setShared("deskmate.notes", [entry, ...notes()].slice(0, 50));
 }
+/** The overlay that opens them. */
+export const NOTES_WINDOW = {
+  mod: "deskmate",
+  props: { role: "notes" },
+  kind: "window",
+  key: "deskmate-notes",
+  width: 460,
+  height: 380,
+};
 
 /** Do not disturb: Tompel curls up and only takes notes. */
 export const quiet = () => shared("deskmate.quiet") === true;
 export const setQuiet = (on) => setShared("deskmate.quiet", on);
 
-/** The games, as menu items. */
-export const gameItems = () =>
+/** The best score in a game (in Market Day, the days won), kept across restarts. 0 before one. */
+export const best = (game) => shared("deskmate.best")?.[game] ?? 0;
+/** Keeps `score` if it beats the game's best; returns whether it did. */
+export function keepBest(game, score) {
+  if (score <= best(game)) return false;
+  setShared("deskmate.best", { ...shared("deskmate.best"), [game]: score });
+  return true;
+}
+
+/** The games, as menu items; `full` adds what each is about and your best. */
+export const gameItems = (full = false) =>
   Object.entries(GAMES).map(([game, definition]) => ({
     label: definition.title,
     act: { overlay: gameWindow(game) },
+    ...(full && {
+      detail: definition.blurb,
+      aside: best(game) ? (game === "market" ? `${best(game)} won` : `Best ${best(game)}`) : "",
+    }),
   }));
 
 /** The focus timer: { ends, minutes } while running, { done: at } once it rings, else null. */

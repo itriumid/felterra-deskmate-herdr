@@ -16,26 +16,30 @@ export const COLORS = {
 export const DRAWINGS = {
   crow: [
     [
-      "......s.......",
-      ".....sss......",
-      "....sssss.....",
-      "..##sssss.....",
-      "ye############",
-      "..##########..",
-      "....######....",
-      ".....y..y.....",
-      "..............",
+      ".........##.....",
+      "........###.....",
+      ".......#ss#.....",
+      "..###..#sss#....",
+      ".#e###.#sss#....",
+      "yy####.#ss####.#",
+      ".y.#############",
+      "....#########.##",
+      ".....######.....",
+      "......y..y......",
+      "................",
     ],
     [
-      "..............",
-      "..............",
-      "..............",
-      "..##..........",
-      "ye############",
-      "..##sssss###..",
-      "....sssss#....",
-      ".....sss......",
-      "......s.......",
+      "................",
+      "................",
+      "................",
+      "..###...........",
+      ".#e####.........",
+      "yy###########..#",
+      ".y.#sssss#######",
+      "....#sssss###.##",
+      ".....#ssss#.....",
+      "......#sss#.....",
+      "........##......",
     ],
   ],
   monkey: [
@@ -93,20 +97,6 @@ export const DRAWINGS = {
     ],
   ],
 };
-
-/** A drawing's cells as [column, row, color], mirrored when `facingRight`. */
-export function cellsOf(kind, frame, facingRight = false) {
-  const rows = DRAWINGS[kind][frame];
-  const width = rows[0].length;
-  const cells = [];
-  rows.forEach((row, y) =>
-    [...row].forEach((character, x) => {
-      if (character === ".") return;
-      cells.push([facingRight ? width - 1 - x : x, y, COLORS[kind][character]]);
-    }),
-  );
-  return cells;
-}
 
 /** A drawing's size in cells. */
 export const sizeOf = (kind) => ({

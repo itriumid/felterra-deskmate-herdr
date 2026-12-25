@@ -74,10 +74,14 @@ themes (`themes/`). There's no build step for the mod; Herdr loads the JavaScrip
 
 - **Tompel's decisions live in `mods/deskmate/tompel.js`** and stay free of `herdr` and `gpui-kit`
   imports, so `npm test` can run them under plain Node. Put new behavior there first, with a test.
-- **`mods/deskmate/fonts/ItriumPixel.ttf`, `metrics.js` and `img/tompel/` are generated.** Never
-  edit them by hand: change `tools/build-font.mjs` or `tools/render-tompel.mjs` and rerun
-  `npm run font` / `npm run art`, which read sibling checkouts of `pixel-font` and
-  `felterra-deskmate`. No submodules.
+- **`mods/deskmate/fonts/ItriumPixel.ttf`, `metrics.js`, `img/tompel/` and `sounds/` are
+  generated.** Never edit them by hand: change `tools/build-font.mjs`, `tools/render-tompel.mjs` (or
+  `tools/tompel-bodies.mjs`, which draws him walking, stretching and asleep) or
+  `tools/build-sounds.mjs` and rerun `npm run font` / `npm run art` / `npm run sounds`. The first
+  two read sibling checkouts of `pixel-font` and `felterra-deskmate`; the last needs `ffmpeg`. No
+  submodules.
+- **Small drawings are rows of characters**, in `mods/deskmate/art.js` and `games/art.js`. Add a new
+  one to `tests/art.test.mjs`, which checks its shape and colors.
 - **Check a change in Herdr**: `./tools/install.sh` links this checkout into
   `~/.config/herdr-app`, then `herdr-app check mods/deskmate` and `herdr-app status` (its
   `errors`). Never restart someone's running Herdr, and switch layouts back when you're done.

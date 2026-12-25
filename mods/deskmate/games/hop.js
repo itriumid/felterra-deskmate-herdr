@@ -1,13 +1,13 @@
 // Rooftop Hop: Tompel hops across the village roofs at dusk, between bamboo poles. Click (or
-// press Space) to hop. Every pole he clears lights a firefly. The game only ticks while it's
-// being played; standing still it costs nothing.
+// press Space) to hop. Every pole he clears lights a firefly in the sky behind him. The game only
+// ticks while it's being played; standing still it costs nothing.
 
 import { div } from "gpui-kit";
 import { checking } from "herdr";
-import { colors, button, tompelImage, BIG } from "../kit.js";
-import { gameFrame } from "./frame.js";
+import { tompelImage, best, keepBest, sprite } from "../kit.js";
+import { gameCard, gameFrame, bestSoFar } from "./frame.js";
+import { DUSK, HOUSES, ROOF_COLORS, FIREFLY_COLORS } from "./art.js";
 
-const SKY = ["#3b2f4a", "#4a3554", "#5e3d5e", "#7a4864", "#9c5468", "#c46475", "#f58c9d"];
 const GRAVITY = 0.0015; // px per ms²
 const HOP = -0.43; // px per ms
 const SPEED = 0.13; // px per ms
@@ -16,22 +16,37 @@ const POLE = 24;
 const EVERY = 1500;
 const SIZE = 30;
 const PLAYER_X = 70;
+const GROUND = 26; // px of dark ground under the houses
+const HOUSE_CELL = 4;
+const HOUSE_EVERY = 132; // px from one house to the next
+const DRIFT = 0.35; // the village goes by at this share of the poles' speed, being further off
+const RIDGE = 44; // px from the ground up to the long house's ridge, where he waits
+const SETTING_OFF = (HOUSE_EVERY - 34) / DRIFT; // px along that puts a long house under him
+/** Where the firefly for the pole at `index` lights: scattered, but the same each time. */
+const lightAt = (index) => ({ x: (index * 0.618 + 0.13) % 1, y: (index * 0.381 + 0.21) % 1 });
+const LIGHTS = 40; // the most the sky holds
 
 export default class Hop {
   init(_properties, cx) {
     this.state = "ready";
-    this.best = 0;
+    this.record = false; // the last round beat the best
     this.size = { width: 400, height: 330 };
     this.focus = cx.focus_handle();
     this.reset();
   }
 
   reset() {
-    this.y = 120;
+    this.y = this.roof;
     this.velocity = 0;
     this.poles = [];
     this.score = 0;
+    this.travel = SETTING_OFF; // px he's come
     this.spawnIn = 600;
+  }
+
+  /** Where he stands on the long house's roof before a round. */
+  get roof() {
+    return this.size.height - GROUND - RIDGE - SIZE - 4;
   }
 
   start(cx) {
@@ -56,7 +71,8 @@ export default class Hop {
     const elapsed = Math.min(50, now - this.last);
     this.last = now;
     const { width, height } = this.size;
-    const ground = height - 26;
+    const ground = height - GROUND;
+    this.travel += SPEED * elapsed;
     this.velocity += GRAVITY * elapsed;
     this.y += this.velocity * elapsed;
     this.spawnIn -= elapsed;
@@ -84,14 +100,50 @@ export default class Hop {
       );
     if (hit) {
       this.state = "over";
-      this.best = Math.max(this.best, this.score);
+      this.record = keepBest("hop", this.score);
       this.task?.cancel?.();
     }
     cx.notify();
   }
 
+  /** The village going by: tall houses and long ones in turn, standing on the ground. */
+  village(width, ground) {
+    const offset = this.travel * DRIFT;
+    const first = Math.floor(offset / HOUSE_EVERY);
+    const count = Math.ceil(width / HOUSE_EVERY) + 1;
+    return Array.from({ length: count + 1 }, (_, index) => {
+      const house = HOUSES[(first + index) % HOUSES.length];
+      return div()
+        .absolute()
+        .left(Math.round((first + index) * HOUSE_EVERY - offset))
+        .top(ground - house.length * HOUSE_CELL)
+        .children(sprite(house, ROOF_COLORS, HOUSE_CELL));
+    });
+  }
+
+  /** The fireflies lit so far, in the upper sky, each a point in its own faint glow. */
+  lights(width, height) {
+    return Array.from({ length: Math.min(this.score, LIGHTS) }, (_, index) => {
+      const { x, y } = lightAt(index);
+      return div()
+        .absolute()
+        .left(Math.round(10 + x * (width - 30)))
+        .top(Math.round(8 + y * height * 0.45))
+        .w(10)
+        .h(10)
+        .child(div().absolute().size_full().bg(FIREFLY_COLORS.y).opacity(0.22))
+        .child(div().absolute().left(3).top(3).w(4).h(4).bg(FIREFLY_COLORS.y));
+    });
+  }
+
+  /** Legs out as he rises, gathered as he falls. */
+  pose() {
+    if (this.state === "ready") return "happy";
+    if (this.state === "over") return "grumpy";
+    return this.velocity < 0 ? "walk-out" : "walk-in";
+  }
+
   bamboo(x, top, height, id) {
-    const palette = colors();
     const joints = [];
     for (let y = 18; y < height - 4; y += 26)
       joints.push(div().absolute().left(0).top(y).w_full().h(3).bg("#5f8a57"));
@@ -109,10 +161,9 @@ export default class Hop {
   }
 
   render(_cx) {
-    const palette = colors();
     const { width, height } = this.size;
-    const ground = height - 26;
-    const band = Math.ceil(height / SKY.length);
+    const ground = height - GROUND;
+    const band = Math.ceil(ground / DUSK.length);
     const scene = div()
       .id("hop")
       .size_full()
@@ -130,7 +181,7 @@ export default class Hop {
         cx.notify();
       })
       .children(
-        SKY.map((color, index) =>
+        DUSK.map((color, index) =>
           div()
             .absolute()
             .left(0)
@@ -140,19 +191,9 @@ export default class Hop {
             .bg(color),
         ),
       )
-      // Roofs along the bottom.
-      .children(
-        [0, 70, 130, 210, 270, 350].map((x, index) =>
-          div()
-            .absolute()
-            .left(x)
-            .top(ground - 18 - (index % 3) * 10)
-            .w(70)
-            .h(60)
-            .bg("#241f26"),
-        ),
-      )
-      .child(div().absolute().left(0).top(ground).w_full().h(26).bg("#1b171c"))
+      .children(this.lights(width, height))
+      .children(this.village(width, ground))
+      .child(div().absolute().left(0).top(ground).w_full().h(GROUND).bg(ROOF_COLORS["#"]))
       .children(
         this.poles.flatMap((pole, index) => [
           this.bamboo(pole.x, 0, pole.top, `pt-${index}`),
@@ -163,55 +204,27 @@ export default class Hop {
         div()
           .absolute()
           .left(PLAYER_X - 4)
-          .top(Math.round(this.y) - 4)
-          .child(
-            tompelImage(
-              this.state === "over" ? "grumpy" : this.velocity < 0 ? "happy" : "alert",
-              SIZE + 8,
-              true,
-            ),
-          ),
+          .top(Math.round(this.state === "ready" ? this.roof : this.y) - 4)
+          .child(tompelImage(this.pose(), SIZE + 8, true)),
       )
       .when(this.state !== "playing", (element) =>
         element.child(
-          div()
-            .absolute()
-            .size_full()
-            .flex()
-            .flex_col()
-            .items_center()
-            .justify_center()
-            .gap(10)
-            .text_color("#f2f2f2")
-            .child(
-              div()
-                .text_size(BIG)
-                .line_height("36px")
-                .child(this.state === "over" ? `${this.score} fireflies` : "Rooftop Hop"),
-            )
-            .child(
-              div().child(
-                this.state === "over"
-                  ? this.score >= this.best && this.score > 0
-                    ? "A new best. The village saw."
-                    : `Best: ${this.best}`
-                  : "Click or press Space to hop.",
-              ),
-            )
-            .child(
-              button(
-                "hop-go",
-                this.state === "over" ? "Again" : "Start",
-                (_event, cx) => this.start(cx),
-                { primary: true },
-              ),
-            ),
+          gameCard({
+            id: "hop-go",
+            heading:
+              this.state === "over"
+                ? `${this.score} ${this.score === 1 ? "firefly" : "fireflies"} lit`
+                : "Rooftop Hop",
+            lines:
+              this.state === "over"
+                ? [this.record ? "A new best. The village saw." : `Best: ${best("hop")}`]
+                : ["Click or press Space to hop.", "Every pole you clear lights a firefly."],
+            action: this.state === "over" ? "Again" : "Start",
+            start: (cx) => this.start(cx),
+            high: true,
+          }),
         ),
       );
-    return gameFrame(
-      "hop",
-      this.state === "playing" ? `${this.score}` : this.best ? `Best ${this.best}` : "",
-      scene,
-    );
+    return gameFrame("hop", this.state === "playing" ? `${this.score}` : bestSoFar("hop"), scene);
   }
 }

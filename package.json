@@ -9,7 +9,8 @@
     "format:check": "prettier --check .",
     "themes": "node tools/build-themes.mjs",
     "font": "node tools/build-font.mjs",
-    "art": "node tools/render-tompel.mjs"
+    "art": "node tools/render-tompel.mjs",
+    "sounds": "node tools/build-sounds.mjs"
   },
   "devDependencies": {
     "@itrium/palettes": "0.5.0",

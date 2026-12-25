@@ -11,8 +11,9 @@
 
 import { div } from "gpui-kit";
 import { checking } from "herdr";
-import { colors, button, BIG, onDeep, accentLine } from "../kit.js";
+import { colors, button, best, keepBest, sprite, BIG, accentLine } from "../kit.js";
 import { gameFrame } from "./frame.js";
+import { TIGER, TIGER_HIT, TIGER_COLORS, LANTERN, LANTERN_COLORS, LANTERN_LIT } from "./art.js";
 
 const WIDTH = 340;
 const HEIGHT = 520;
@@ -35,7 +36,9 @@ const WALLS = [
   [WIDTH, 60, WIDTH - 60, 0],
 ];
 const SHRINE = { x: 170, y: 52, width: 60, height: 14 };
+const CELL = 3; // px a cell of the bumpers' drawings takes; each is as wide as its bumper
 const NAME = "TOMPEL";
+const LETTER = 14; // px each letter of his name gets
 
 function closest(pointX, pointY, startX, startY, endX, endY) {
   const [dx, dy] = [endX - startX, endY - startY];
@@ -49,7 +52,6 @@ function closest(pointX, pointY, startX, startY, endX, endY) {
 export default class Machine {
   init(_properties, cx) {
     this.focus = cx.focus_handle();
-    this.best = 0;
     this.newGame();
   }
 
@@ -195,7 +197,7 @@ export default class Machine {
       this.task?.cancel?.();
       if (this.balls <= 0) {
         this.state = "over";
-        this.best = Math.max(this.best, this.score);
+        keepBest("machine", this.score);
       } else this.state = "ready";
     }
   }
@@ -238,34 +240,28 @@ export default class Machine {
       if (down && (keystroke === "space" || keystroke === "enter")) this.launch(cx);
       cx.notify();
     };
-    const bumpers = BUMPERS.map((bumper, index) =>
-      div()
+    // Hit, the Great Tiger looks more surprised still, and a lantern lights.
+    const bumpers = BUMPERS.map((bumper, index) => {
+      const hit = lit(bumper.kind) && Math.abs((this.flash?.x ?? -1) - bumper.x) < 1;
+      const [rows, tones] =
+        bumper.kind === "tiger"
+          ? [hit ? TIGER_HIT : TIGER, TIGER_COLORS]
+          : [LANTERN, hit ? LANTERN_LIT : LANTERN_COLORS];
+      return div()
         .id(`bumper-${index}`)
         .absolute()
         .left(bumper.x - bumper.radius)
-        .top(bumper.y - bumper.radius)
-        .w(bumper.radius * 2)
-        .h(bumper.radius * 2)
-        .rounded(bumper.radius)
-        .border(3)
-        .border_color(
-          lit(bumper.kind) && Math.abs((this.flash?.x ?? -1) - bumper.x) < 1
-            ? palette.foreground
-            : accentLine(),
-        )
-        .bg(bumper.kind === "tiger" ? palette.ansi3 : palette.ansi1)
-        .flex()
-        .items_center()
-        .justify_center()
-        .text_color(onDeep())
+        .top(bumper.y - Math.round((rows.length * CELL) / 2))
+        .w(rows[0].length * CELL)
+        .h(rows.length * CELL)
         .tooltip(bumper.name)
-        .child(bumper.kind === "tiger" ? "o_O" : ""),
-    );
+        .children(sprite(rows, tones, CELL));
+    });
     // Lit letters fill with the accent (its own text color on it); the rest stay muted text.
     const name = NAME.split("").map((letter, index) => {
       const lit = index < this.letters;
       return div()
-        .w(14)
+        .w(LETTER)
         .flex()
         .justify_center()
         .bg(lit ? palette.accent : "#00000000")
@@ -314,22 +310,22 @@ export default class Machine {
           .h(SHRINE.height)
           .bg(lit("name") ? palette.accent : palette.raised)
           .border(2)
-          .border_color(palette.accent),
+          .border_color(accentLine()),
       )
       .child(
         div()
           .absolute()
-          .left(SHRINE.x - 30)
-          .top(SHRINE.y - 18)
+          .left(SHRINE.x - (NAME.length * LETTER) / 2)
+          .top(SHRINE.y - 22)
           .flex()
           .children(name),
       )
       .children(bumpers)
       .children(
-        WALLS.flatMap((wall, index) => this.pixels(wall, 6, palette.border, `wall-${index}`)),
+        WALLS.flatMap((wall, index) => this.pixels(wall, 6, palette.muted, `wall-${index}`)),
       )
-      .children(this.pixels(this.flipper("left"), 8, palette.accent, "flip-l"))
-      .children(this.pixels(this.flipper("right"), 8, palette.accent, "flip-r"))
+      .children(this.pixels(this.flipper("left"), 8, accentLine(), "flip-l"))
+      .children(this.pixels(this.flipper("right"), 8, accentLine(), "flip-r"))
       // The drain's dams, either side of the gap.
       .child(
         div()
@@ -338,7 +334,7 @@ export default class Machine {
           .top(HEIGHT - 14)
           .w(10)
           .h(14)
-          .bg(palette.border),
+          .bg(palette.muted),
       )
       .child(
         div()
@@ -347,7 +343,7 @@ export default class Machine {
           .top(HEIGHT - 14)
           .w(10)
           .h(14)
-          .bg(palette.border),
+          .bg(palette.muted),
       )
       .when(Boolean(this.ball), (element) =>
         element.child(
@@ -388,7 +384,9 @@ export default class Machine {
               div()
                 .text_color(palette.muted)
                 .child(
-                  this.state === "over" ? `Best: ${this.best}` : "Z and / flip. Space launches.",
+                  this.state === "over"
+                    ? `Best: ${best("machine")}`
+                    : "Z and / flip. Space launches.",
                 ),
             )
             .child(

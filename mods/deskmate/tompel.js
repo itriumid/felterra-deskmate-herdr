@@ -34,6 +34,28 @@ export const ANTICS = {
   doze: { frames: ["doze", "doze-off"], period: 2200, duration: 4400 },
 };
 
+/** How he walks: one step after the other, each `STEP` ms. */
+export const WALK = ["walk-out", "walk-under", "walk-in", "walk-under"];
+export const STEP = 110;
+/** Curled up asleep, he breathes: this pair, every `BREATH` ms. */
+export const SLEEP = ["sleep", "sleep-breath"];
+export const BREATH = 3600;
+
+/**
+ * His pixels across a drawing: 76 sitting, 100 where he needs the room (walking, stretching,
+ * asleep). Either way he's 76 tall, on the ground.
+ */
+export const ART = 76;
+const WIDE_ART = 100;
+const WIDE = new Set([...WALK, ...SLEEP, "stretch"]);
+export const artWidth = (pose) => (WIDE.has(pose) ? WIDE_ART : ART);
+
+/**
+ * His sounds, in sounds/<name>.mp3: a meow when an agent has waited long enough, a chirp when the
+ * focus timer rings, and a purr when he's petted.
+ */
+export const SOUNDS = ["meow", "chirp", "purr"];
+
 /** And what he does when he's petted, a different one each time: */
 export const PETS = {
   knead: { frames: ["knead", "knead-right"], period: 420, duration: 2400 },
@@ -141,6 +163,13 @@ export function decide({ agents, spaces, quiet, options, now, dismissed = [] }) 
   return { spot: shown, pose: "sleep", agent: null, level: 0, balloon: false, pace: 0 };
 }
 
+/** What he's doing, in words, for someone who can't see him. */
+export function doing(state) {
+  if (state.agent) return `Tompel: ${line(state.agent, state.level)}`;
+  if (state.pose === "knit") return "Tompel, knitting while agents work";
+  return state.pose === "sleep" ? "Tompel, asleep" : "Tompel, sitting by your space";
+}
+
 /** What changed between two agent lists that's worth a line in Tompel's notes. */
 export function changes(before, after) {
   const was = new Map(before.map((agent) => [agent.address, agent.status]));
@@ -167,13 +196,16 @@ export function changes(before, after) {
   return out;
 }
 
-/** What Tompel says in his balloon about an agent. */
-export function line(agent, level = 0) {
+/**
+ * What Tompel says in his balloon about an agent. `shorten` cuts a long space or tab name, so
+ * what he has to say about it isn't what gets cut.
+ */
+export function line(agent, level = 0, shorten = (name) => name) {
   const who = agent.program?.name ?? agent.app ?? "Your agent";
   const where =
     agent.tab_name && agent.tab_name !== String(agent.tab_index)
-      ? `${agent.space_name} › ${agent.tab_name}`
-      : agent.space_name;
+      ? `${shorten(agent.space_name)} › ${shorten(agent.tab_name)}`
+      : shorten(agent.space_name);
   if (agent.status === "blocked") {
     return [
       `${who} in ${where} is waiting for you.`,

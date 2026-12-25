@@ -1,7 +1,7 @@
-// The dock: the desk's bottom edge. Spaces are tiles (name, their agents' state), then the shown
-// space's tabs (name, branch, state), then a + for a new tab. Tompel lives on top of the tiles
-// and walks to whatever needs you (tompel.js decides; this draws). His speech balloon sits beside
-// him on the same ledge, so it never covers your work.
+// The dock: the desk's bottom edge. Spaces are tiles (name, their agents' state), then a + for a
+// new space, the shown space's tabs (name, branch, state), and a + for a new tab. Tompel lives on
+// top of the tiles and walks to whatever needs you (tompel.js decides; this draws). His speech
+// balloon sits beside him on the same ledge, so it never covers your work or the tiles.
 //
 // Tiles are laid out here to the pixel (kit.measure), not by flexbox, so the dock knows where
 // every tile's middle is and Tompel can walk to it. They keep to one row, the one Tompel sits
@@ -41,17 +41,42 @@ import {
   sound,
   note,
   quiet,
-  setQuiet,
+  moving,
   panel,
+  sprite,
+  withStatus,
+  NOTES_WINDOW,
 } from "./kit.js";
 import { tabLabel } from "./labels.js";
-import { decide, changes, line, key, withSince, pick, ANTICS, PETS } from "./tompel.js";
-
-const TILE_HEIGHT = 30;
+import {
+  balloonShape,
+  tileWidth,
+  BUTTON_GAP,
+  TILE_GAP,
+  TILE_HEIGHT,
+  TILE_PADDING,
+} from "./layout.js";
+import {
+  decide,
+  changes,
+  line,
+  key,
+  withSince,
+  pick,
+  artWidth,
+  doing,
+  ANTICS,
+  ART,
+  BREATH,
+  PETS,
+  SLEEP,
+  STEP,
+  WALK,
+} from "./tompel.js";
 
 /**
- * The right-click menu on a space or tab tile: rename (Herdr asks for the name) or close (Tompel
- * asks first, as for a pane).
+ * The right-click menu on a space or tab tile: a new one, rename (Herdr asks for the name) or close
+ * (Tompel asks first, as for a pane).
  */
 const tileMenu = (items) =>
   openOverlay({
@@ -64,7 +89,15 @@ const tileMenu = (items) =>
 const GAP = 6;
 const PAD = 10;
 const WALK_SPEED = 0.32; // px per ms
-const BALLOON_WIDTH = 420;
+const END_WIDTH = Math.max(tileWidth("Games"), tileWidth("Notes")); // the tiles at the right end
+const BALLOON_NAME = 130; // px a space's or tab's name gets in the balloon
+/**
+ * The balloon's tail, 2 px cells pointing left at him: "#" is its outline, "o" its face. The last
+ * column lies over the panel's own outline and opens it.
+ */
+const TAIL = ["...##", "..#oo", ".#ooo", "#oooo", ".#ooo", "..#oo", "...##"];
+const TAIL_CELL = 2;
+const TAIL_WIDTH = 4 * TAIL_CELL; // what shows outside the panel
 
 export default class Dock {
   init(_properties, cx) {
@@ -85,7 +118,13 @@ export default class Dock {
   tick(cx) {
     const preferences = options();
     const now = Date.now();
-    if (preferences.antics && !this.antic && this.state?.pose === "rest" && Math.random() < 0.22) {
+    if (
+      preferences.antics &&
+      moving() &&
+      !this.antic &&
+      this.state?.pose === "rest" &&
+      Math.random() < 0.22
+    ) {
       const name = pick(ANTICS, this.lastAntic);
       this.antic = name;
       this.lastAntic = name;
@@ -120,7 +159,7 @@ export default class Dock {
     const narrow = width < 900;
     const spaceName = narrow ? 180 : 270;
     const tabName = narrow ? 120 : 210;
-    const dot = (status) => (hasDot(status) ? DOT_WIDTH + 6 : 0);
+    const mark = (status) => (hasDot(status) ? DOT_WIDTH : 0);
     const spaceTile = (space, nameWidth) => {
       const name = fit(space.name, nameWidth);
       return {
@@ -128,7 +167,7 @@ export default class Dock {
         id: space.id,
         space: space,
         name,
-        width: Math.ceil(8 + dot(space.status) + measure(name) + 8),
+        width: tileWidth(name, mark(space.status)),
       };
     };
     // A tab's branch is the one its focused pane is on, else its first pane's that has one.
@@ -142,7 +181,12 @@ export default class Dock {
       const name = fit(label, nameWidth);
       const paneBranch = branchWidth ? branchOf(tab) : null;
       const branch = paneBranch && paneBranch !== label ? fit(paneBranch, branchWidth) : "";
-      const width = 8 + dot(tab.status) + measure(name) + (branch ? 8 + measure(branch) : 0) + 8;
+      // Flat, so it has no outline at its sides, only its padding.
+      const width =
+        2 * TILE_PADDING +
+        (mark(tab.status) ? mark(tab.status) + TILE_GAP : 0) +
+        measure(name) +
+        (branch ? TILE_GAP + measure(branch) : 0);
       return { kind: "tab", id: tab.id, tab, name, branch, width: Math.ceil(width) };
     };
     const tabs = list.find((space) => space.active)?.tabs ?? [];
@@ -150,18 +194,27 @@ export default class Dock {
       ...list.map((space) => spaceTile(space, spaceName)),
       ...tabs.map((tab) => tabTile(tab, tabName, narrow ? 0 : 165)),
     ];
-    const room = width - PAD * 2 - 150; // leave room for the games and notes buttons
-    const newTab = { kind: "new", id: "new-tab", name: "+", width: 30 };
+    const room = width - PAD * 2 - 2 * (GAP + END_WIDTH); // leave room for Games and Notes
+    // One + after the spaces and one after the tabs. Side by side in one row they'd look the
+    // same, so each says what it makes, unless the screen is narrow.
+    const newTile = (id, what, command) => {
+      const name = narrow ? "+" : `+ ${what}`;
+      const width = Math.max(TILE_HEIGHT, tileWidth(name));
+      return { kind: "new", id, name, command, tip: `New ${what.toLowerCase()}`, width };
+    };
+    const newSpace = newTile("new-space", "Space", "space.new");
+    const newTab = newTile("new-tab", "Tab", "tab.new");
+    const newWidth = newSpace.width + GAP + newTab.width;
     const span = (some) => some.reduce((sum, tile) => sum + tile.width + GAP, 0);
     let row = tiles;
-    if (span(tiles) + newTab.width > room) {
+    if (span(tiles) + newWidth > room) {
       // Too many for one row. The tiles that must stay (the shown space and tab, and where
       // Tompel is headed) go first, their names shortened until they fit beside "more" and
-      // the + tile; then the rest in order while there's room.
+      // the + tiles; then the rest in order while there's room.
       const must = (tile) =>
         tile.kind === "space" ? tile.space.active || tile.space.id === want : tile.tab.active;
-      const moreWidth = Math.ceil(measure(`${tiles.length} more`) + 16);
-      const budget = room - newTab.width - moreWidth - GAP;
+      const moreWidth = tileWidth(`${tiles.length} more`);
+      const budget = room - newWidth - moreWidth - GAP;
       let kept = tiles.filter(must);
       for (let squeeze = 0.9; span(kept) > budget && squeeze > 0.15; squeeze -= 0.1) {
         kept = kept.map((tile) =>
@@ -181,10 +234,11 @@ export default class Dock {
       const hidden = tiles.filter((tile) => !byId.has(tile.id));
       if (hidden.length) {
         const name = `${hidden.length} more`;
-        row.push({ kind: "more", id: "more", name, hidden, width: Math.ceil(measure(name) + 16) });
+        row.push({ kind: "more", id: "more", name, hidden, width: tileWidth(name) });
       }
     }
-    row = [...row, newTab];
+    const isSpace = (tile) => tile.kind === "space";
+    row = [...row.filter(isSpace), newSpace, ...row.filter((tile) => !isSpace(tile)), newTab];
     let x = PAD;
     for (const tile of row) {
       tile.x = x;
@@ -204,7 +258,7 @@ export default class Dock {
 
     // What changed since the last look: notes, sounds, and the "for everything" balloons.
     for (const change of changes(this.before, list)) {
-      note(change.text, change.kind);
+      note(change.text, change.kind, change.agent);
       if (preferences.balloons === "always" && !quiet()) this.say(cx, change.text, 5000);
     }
     this.before = list;
@@ -235,6 +289,7 @@ export default class Dock {
         this.lastPet = name;
         this.flash = { move: PETS[name], until: now + PETS[name].duration };
         cx.timer.after(PETS[name].duration + 20, (cx) => cx.notify());
+        if (!quiet()) sound("purr");
       }
       this.petted = pet;
     } else if (this.petted === undefined) this.petted = pet ?? null;
@@ -261,7 +316,7 @@ export default class Dock {
     if (state.level >= 1 && state.agent && !this.meowed.has(key(state.agent))) {
       this.meowed.add(key(state.agent));
       sound("meow");
-      note(line(state.agent, 1), "blocked");
+      note(line(state.agent, 1), "blocked", state.agent);
     }
 
     // Where he's going: the middle of a tile, or the far corner.
@@ -270,16 +325,29 @@ export default class Dock {
     );
     const goal =
       state.spot === "corner" || !tile
-        ? width - PAD - size / 2
+        ? width - PAD - (size * artWidth(SLEEP[0])) / ART / 2
         : Math.round(tile.x + tile.width / 2);
     if (this.x === null) this.x = goal;
-    if (goal !== this.x) {
+    if (!moving()) {
+      // Everything holds still: he's simply there, even if he was on his way.
+      this.steps?.cancel?.();
+      if (goal !== this.x) this.facingRight = goal > this.x;
+      this.walkDuration = 0;
+      this.walkUntil = 0;
+      this.x = goal;
+    } else if (goal !== this.x) {
       const duration = Math.max(250, Math.abs(goal - this.x) / WALK_SPEED);
       this.facingRight = goal > this.x;
       this.walkDuration = duration;
+      this.walkFrom = now;
       this.walkUntil = now + duration;
       this.x = goal;
-      cx.timer.after(duration + 20, (cx) => cx.notify());
+      // Each step is a drawing of its own, so the dock redraws at every step until he's there.
+      this.steps?.cancel?.();
+      this.steps = cx.timer.every(STEP, (cx) => {
+        if (Date.now() >= this.walkUntil) this.steps?.cancel?.();
+        cx.notify();
+      });
     }
     const walking = now < this.walkUntil;
 
@@ -308,39 +376,16 @@ export default class Dock {
         .children(
           tiles.map((tile) => this.tile(tile, tilesTop + tile.row * (TILE_HEIGHT + 4), state)),
         )
-        .child(this.notesButton(width, tilesTop))
-        .child(this.balloon(cx, state, tilesTop, width, size))
+        .children(this.endTiles(width, tilesTop))
+        .children(this.balloon(state, tilesTop, width, size))
         .child(this.tompel(state, walking, tilesTop, size))
     );
   }
 
   tile(tile, top, state) {
     const palette = colors();
-    const base = div()
-      .id(`tile-${tile.id}`)
-      .absolute()
-      .left(tile.x)
-      .top(top)
-      .w(tile.width)
-      .h(TILE_HEIGHT)
-      .flex()
-      .items_center()
-      .cursor_pointer();
-    if (tile.kind === "new") {
-      return panel(div().size_full().flex().items_center().justify_center().child("+"), {
-        shadow: 2,
-        background: palette.raised,
-      })
-        .id("tile-new")
-        .absolute()
-        .left(tile.x)
-        .top(top)
-        .w(tile.width)
-        .h(TILE_HEIGHT)
-        .cursor_pointer()
-        .tooltip("New tab")
-        .on_click(() => run("tab.new", {}));
-    }
+    if (tile.kind === "new")
+      return this.plainTile(tile, top, tile.tip, () => run(tile.command, {}));
     if (tile.kind === "more") {
       const items = tile.hidden.map((entry) =>
         entry.kind === "space"
@@ -350,25 +395,25 @@ export default class Dock {
               act: { run: ["tab.select", { id: entry.tab.id }] },
             },
       );
-      return panel(div().size_full().flex().items_center().justify_center().child(tile.name), {
-        shadow: 2,
-        background: palette.raised,
-      })
-        .id("tile-more")
+      return this.plainTile(tile, top, "The spaces and tabs that don't fit", () => tileMenu(items));
+    }
+    if (tile.kind === "tab") {
+      const on = tile.tab.active;
+      return div()
+        .id(`tile-${tile.id}`)
+        .role("button")
+        .accessibility_label(`Tab ${withStatus(tile.name, tile.tab.status)}${on ? ", shown" : ""}`)
         .absolute()
         .left(tile.x)
         .top(top)
         .w(tile.width)
         .h(TILE_HEIGHT)
+        .flex()
+        .items_center()
         .cursor_pointer()
-        .tooltip("The spaces and tabs that don't fit")
-        .on_click(() => tileMenu(items));
-    }
-    if (tile.kind === "tab") {
-      const on = tile.tab.active;
-      return base
-        .px(8)
-        .gap(6)
+        .px(TILE_PADDING)
+        .gap(TILE_GAP)
+        .whitespace_nowrap()
         .bg(on ? palette.selected : "#00000000")
         .border_b(2)
         .border_color(on ? accentLine() : "#00000000")
@@ -381,6 +426,8 @@ export default class Dock {
         .on_mouse_down("right", (_event, cx) => {
           cx.stop_propagation();
           tileMenu([
+            { label: "New tab", act: { run: ["tab.new", {}] } },
+            { separator: true },
             { label: "Rename tab…", act: { run: ["tab.rename", { id: tile.tab.id }] } },
             { separator: true },
             { label: "Close tab", act: { close: ["tab", tile.tab.id] } },
@@ -394,13 +441,14 @@ export default class Dock {
     }
     const space = tile.space;
     const wanted = state.agent?.space === space.id;
-    const wobble = wanted && state.level === 2;
+    const wobble = wanted && state.level === 2 && moving();
     const inner = div()
       .size_full()
       .flex()
       .items_center()
-      .px(8)
-      .gap(6)
+      .px(TILE_PADDING)
+      .gap(TILE_GAP)
+      .whitespace_nowrap()
       .when(hasDot(space.status), (element) =>
         element.child(statusDot(space.status, { onAccent: space.active })),
       )
@@ -412,9 +460,14 @@ export default class Dock {
     return panel(inner, {
       shadow: 2,
       background: space.active ? palette.accent : palette.surface,
-      edge: space.active ? palette.accent : palette.border,
+      edge: space.active ? accentLine() : palette.border,
+      hover: space.active ? palette.accent : palette.raised,
     })
       .id(`tile-${tile.id}`)
+      .role("button")
+      .accessibility_label(
+        `Space ${withStatus(space.name, space.status)}${space.active ? ", shown" : ""}`,
+      )
       .absolute()
       .left(tile.x)
       .top(top)
@@ -430,6 +483,8 @@ export default class Dock {
       .on_mouse_down("right", (_event, cx) => {
         cx.stop_propagation();
         tileMenu([
+          { label: "New space", act: { run: ["space.new", {}] } },
+          { separator: true },
           { label: "Rename space…", act: { run: ["space.rename", { id: space.id }] } },
           { separator: true },
           { label: "Close space", act: { close: ["space", space.id] } },
@@ -437,54 +492,39 @@ export default class Dock {
       });
   }
 
-  notesButton(width, top) {
-    return div()
+  /** A tile that isn't a space or a tab: it says what it does, and does it. */
+  plainTile({ id, name, x, width }, top, tip, act) {
+    const palette = colors();
+    return panel(div().size_full().flex().items_center().justify_center().child(name), {
+      shadow: 2,
+      background: palette.raised,
+      hover: palette.border,
+    })
+      .id(`tile-${id}`)
+      .role("button")
+      .accessibility_label(name === "+" ? tip : name)
       .absolute()
-      .left(width - PAD - 140)
+      .left(x)
       .top(top)
-      .flex()
-      .gap(6)
-      .child(
-        button(
-          "games",
-          "Games",
-          () =>
-            openOverlay({
-              mod: "deskmate",
-              kind: "popup",
-              at: "pointer",
-              frame: "none",
-              props: { role: "menu", items: gameItems() },
-            }),
-          {
-            tooltip: "Something to do while agents work",
-            width: 64,
-            height: TILE_HEIGHT,
-          },
-        ),
-      )
-      .child(this.notesOnly(top));
+      .w(width)
+      .h(TILE_HEIGHT)
+      .cursor_pointer()
+      .tooltip(tip)
+      .on_click(act);
   }
 
-  notesOnly(top) {
-    return button(
-      "notes",
-      "Notes",
-      () =>
-        openOverlay({
-          mod: "deskmate",
-          props: { role: "notes" },
-          kind: "window",
-          key: "deskmate-notes",
-          width: 460,
-          height: 380,
-        }),
-      {
-        tooltip: "What Tompel noticed",
-        width: 64,
-        height: TILE_HEIGHT,
-      },
-    );
+  /** Games and Notes, at the right end of the row. */
+  endTiles(width, top) {
+    const at = (place) => width - PAD - place * END_WIDTH - (place - 1) * GAP;
+    const tile = (id, name, place) => ({ id, name, x: at(place), width: END_WIDTH });
+    return [
+      this.plainTile(tile("games", "Games", 2), top, "Something to do while agents work", () =>
+        tileMenu(gameItems(true)),
+      ),
+      this.plainTile(tile("notes", "Notes", 1), top, "What Tompel noticed", () =>
+        openOverlay(NOTES_WINDOW),
+      ),
+    ];
   }
 
   tompel(state, walking, tilesTop, size) {
@@ -498,55 +538,70 @@ export default class Dock {
         : null;
     const pose = move ? "move" : walking ? "walk" : breakTime ? "yawn" : state.pose;
     const top = tilesTop - 4 - size + 2; // sitting on the ledge
-    const step = walking ? 220 : state.pace;
     // Two frames take turns: opacity runs far past 0..1 so each switch is almost instant, and
     // the second frame's loop is the first's turned around, so only one is ever showing. (With
-    // the first frame always drawn, its tail showed beside the second frame's.)
-    const pair = (first, second, period, low = -20, high = 21) => [
-      tompelImage(first, size, this.facingRight)
-        .absolute()
-        .top(0)
-        .left(0)
-        .loop("opacity", { from: 1 - low, to: 1 - high, period, easing: "linear" }),
-      tompelImage(second, size, this.facingRight)
-        .absolute()
-        .top(0)
-        .left(0)
-        .loop("opacity", { from: low, to: high, period, easing: "linear" }),
-    ];
+    // the first frame always drawn, its tail showed beside the second frame's.) Holding still, he
+    // keeps the first.
+    const pair = (first, second, period, low = -20, high = 21) => {
+      if (!moving()) return [tompelImage(first, size, this.facingRight), null];
+      return [
+        tompelImage(first, size, this.facingRight)
+          .absolute()
+          .top(0)
+          .left(0)
+          .loop("opacity", { from: 1 - low, to: 1 - high, period, easing: "linear" }),
+        tompelImage(second, size, this.facingRight)
+          .absolute()
+          .top(0)
+          .left(0)
+          .loop("opacity", { from: low, to: high, period, easing: "linear" }),
+      ];
+    };
     let base;
     let over = null;
     if (move && move.frames.length > 1)
       [base, over] = pair(move.frames[0], move.frames[1], move.period);
     else if (move) base = tompelImage(move.frames[0], size, this.facingRight);
-    else if (pose === "knit") [base, over] = pair("knit-left", "knit-right", step);
-    else if (pose === "walk") [base, over] = pair("stomp-left", "stomp-right", step);
-    else if (pose === "rest") [base, over] = pair("rest", "blink", 4200, -60, 1);
+    else if (pose === "knit") [base, over] = pair("knit-left", "knit-right", state.pace);
+    else if (pose === "sleep") [base, over] = pair(...SLEEP, BREATH);
+    else if (pose === "walk") {
+      const step = Math.floor((Date.now() - this.walkFrom) / STEP) % WALK.length;
+      base = tompelImage(WALK[step], size, this.facingRight);
+    } else if (pose === "rest") [base, over] = pair("rest", "blink", 4200, -60, 1);
     else base = tompelImage(pose, size, this.facingRight);
-    return div()
-      .id("tompel")
-      .absolute()
-      .top(top)
-      .left(Math.round(this.x - size / 2))
-      .transition("left", { duration: Math.round(this.walkDuration ?? 0), easing: "linear" })
-      .w(size)
-      .h(size)
-      .cursor_pointer()
-      .when(walking, (element) => element.loop("top", { from: top, to: top - 3, period: 220 }))
-      .when(state.level === 2 && !walking, (element) =>
-        element.loop("top", { from: top, to: top - 4, period: 500 }),
-      )
-      .tooltip("Tompel: click to pet him, right-click for his menu")
-      .on_click((_event, cx) => {
-        setShared("deskmate.pet", Date.now());
-        cx.notify();
-      })
-      .on_mouse_down("right", (event, cx) => {
-        cx.stop_propagation();
-        this.menu(event, cx);
-      })
-      .child(base)
-      .when(Boolean(over), (element) => element.child(over));
+    return (
+      div()
+        .id("tompel")
+        .role("button")
+        .accessibility_label(breakTime ? "Tompel says it's time for a break" : doing(state))
+        .absolute()
+        .top(top)
+        .left(Math.round(this.x - size / 2))
+        // Without the transition, one that's under way stops too.
+        .when(moving(), (element) =>
+          element.transition("left", {
+            duration: Math.round(this.walkDuration ?? 0),
+            easing: "linear",
+          }),
+        )
+        .w(size)
+        .h(size)
+        .cursor_pointer()
+        .when(state.level === 2 && !walking && moving(), (element) =>
+          element.loop("top", { from: top, to: top - 4, period: 500 }),
+        )
+        .tooltip("Tompel: click to pet him, right-click for his menu")
+        .on_click((_event, cx) => {
+          setShared("deskmate.pet", Date.now());
+          cx.notify();
+        })
+        .on_mouse_down("right", (event, cx) => {
+          cx.stop_propagation();
+          this.menu(event, cx);
+        })
+        .child(base)
+        .when(Boolean(over), (element) => element.child(over))
+    );
   }
 
   menu(_event, cx) {
@@ -586,16 +641,7 @@ export default class Dock {
       { separator: true },
       {
         label: "What did I miss?",
-        act: {
-          overlay: {
-            mod: "deskmate",
-            props: { role: "notes" },
-            kind: "window",
-            key: "deskmate-notes",
-            width: 460,
-            height: 380,
-          },
-        },
+        act: { overlay: NOTES_WINDOW },
       },
       {
         label: quiet() ? "Wake Tompel up" : "Do not disturb",
@@ -612,13 +658,14 @@ export default class Dock {
     cx.timer.after(duration + 20, (cx) => cx.notify());
   }
 
-  balloon(cx, state, tilesTop, width, size) {
+  /** His balloon, if he has something to say: its panel, and the tail that points at him. */
+  balloon(state, tilesTop, width, size) {
     const palette = colors();
     const now = Date.now();
     let text = null;
     let actions = [];
     if (state.balloon && state.agent) {
-      text = line(state.agent, state.level);
+      text = line(state.agent, state.level, (name) => fit(name, BALLOON_NAME));
       const agent = state.agent;
       actions = [
         [
@@ -640,34 +687,58 @@ export default class Dock {
     } else if (this.passing && now < this.passing.until) {
       text = this.passing.text;
     }
-    if (!text || quiet()) return div();
-    const balloonWidth = Math.min(BALLOON_WIDTH, width - size - PAD * 4);
+    if (!text || quiet()) return [];
+    // Beside him, on whichever side has more room, and on the ledge: never over the tiles.
     const onRight = this.x < width / 2;
-    const left = onRight ? this.x + size / 2 + 6 : this.x - size / 2 - 6 - balloonWidth;
-    const top = Math.max(4, tilesTop - 4 - 80);
-    const body = div()
+    const near = this.x + (onRight ? 1 : -1) * (size / 2 + TAIL_WIDTH);
+    const shape = balloonShape({
+      text,
+      labels: actions.map(([label]) => label),
+      room: Math.round(onRight ? width - PAD - near : near - PAD),
+    });
+    const left = Math.round(onRight ? near : near - shape.width);
+    const top = tilesTop - 4 - 3 - shape.height;
+    const buttons = div()
       .flex()
-      .flex_col()
-      .gap(6)
-      .p(8)
-      .child(div().child(text))
-      .when(actions.length > 0, (element) =>
-        element.child(
-          div()
-            .flex()
-            .gap(6)
-            .children(
-              actions.map(([label, action, primary], index) =>
-                button(`balloon-${index}`, label, action, { primary }),
-              ),
-            ),
+      .flex_none()
+      .gap(BUTTON_GAP)
+      .children(
+        actions.map(([label, action, primary], index) =>
+          button(`balloon-${index}`, label, action, { primary }),
         ),
       );
-    return panel(body, { id: "balloon", background: palette.popover, shadow: 3, fill: false })
+    const words = div()
+      .flex_1()
+      .whitespace_nowrap()
+      .children(shape.lines.map((entry) => div().child(entry)));
+    const body = div()
+      .size_full()
+      .px(8)
+      .py(6)
+      .flex()
+      .when(shape.stacked, (element) => element.flex_col().gap(4))
+      .when(!shape.stacked, (element) => element.items_center().gap(12))
+      .child(words)
+      .when(actions.length > 0, (element) => element.child(buttons));
+    const balloon = panel(body, { background: palette.popover, shadow: 3 })
+      .id("balloon")
+      .role("alert")
+      .accessibility_label(text)
       .absolute()
-      .left(Math.round(left))
+      .left(left)
       .top(top)
-      .w(balloonWidth)
-      .on_mouse_down("left", (_event, cx) => cx.stop_propagation());
+      .w(shape.width)
+      .h(shape.height)
+      .on_mouse_down("left", (_event, cx) => cx.stop_propagation())
+      .when(shape.lines.at(-1).endsWith("…"), (element) => element.tooltip(text));
+    const face = { "#": palette.border, o: palette.popover };
+    const tail = div()
+      .absolute()
+      .left(onRight ? left - TAIL_WIDTH : left + shape.width - TAIL_CELL)
+      .top(top + Math.round(shape.height / 2) - TAIL.length)
+      .w(TAIL[0].length * TAIL_CELL)
+      .h(TAIL.length * TAIL_CELL)
+      .children(sprite(TAIL, face, TAIL_CELL, !onRight));
+    return [balloon, tail];
   }
 }
