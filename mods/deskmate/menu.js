@@ -1,11 +1,12 @@
 // A popup menu: a list of items, each doing one thing (`act`): run a command, set shared state,
 // open an overlay, start the focus timer, or close a tab or space. Separators are { separator: true }.
 // Opened with openOverlay({ props: { role: "menu", items } }); closes itself after a choice. It
-// takes the keyboard when it opens: Up and Down move, Enter chooses, Escape (Herdr's) closes.
+// takes the keyboard when it opens: Up and Down move, Enter chooses, Escape (Herdr's) closes. The
+// pointer moves the same row, so there's only ever one.
 
 import { div } from "gpui-kit";
 import { props, run, setShared, openOverlay, closeOverlay } from "herdr";
-import { colors, root, panel, measure, startTimer } from "./kit.js";
+import { colors, root, panel, measure, accentLine, startTimer } from "./kit.js";
 import { close } from "./closing.js";
 
 export function perform(act) {
@@ -21,7 +22,7 @@ export default class Menu {
   init(_properties, cx) {
     this.focus = cx.focus_handle();
     this.focus.focus();
-    this.at = -1; // the row the keyboard is on
+    this.at = -1; // the row the keyboard or the pointer is on
   }
 
   render(_cx) {
@@ -54,20 +55,28 @@ export default class Menu {
         ? div().h(2).my(3).mx(4).bg(palette.border)
         : div()
             .id(`item-${index}`)
+            .role("menu_item")
+            .accessibility_label(item.label)
             .h(26)
-            .px(10)
+            .px(8)
             .flex()
             .items_center()
             .cursor_pointer()
+            // The outline is always there, so the words don't move when it shows.
+            .border(2)
+            .border_color(index === this.at ? accentLine() : "#00000000")
             .when(Boolean(item.disabled), (element) => element.text_color(palette.dim))
             .when(index === this.at, (element) =>
-              element.bg(palette.selected).border_l(3).border_color(palette.ring),
+              element
+                .aria_active_descendant()
+                .bg(palette.accent)
+                .text_color(palette.accent_foreground),
             )
-            .hover((style) =>
-              item.disabled
-                ? style
-                : style.bg(palette.accent).text_color(palette.accent_foreground),
-            )
+            .on_mouse_move((_event, cx) => {
+              if (item.disabled || this.at === index) return;
+              this.at = index;
+              cx.notify();
+            })
             .on_click(() => choose(item))
             .child(item.label),
     );
@@ -82,6 +91,7 @@ export default class Menu {
     return root(
       div()
         .id("menu")
+        .role("menu")
         .w(width + 6)
         .track_focus(this.focus)
         .on_key_down(keys),

@@ -120,31 +120,52 @@ export function panel(inner, choices = {}) {
             .left(0)
             .w_full()
             .h(1)
-            .bg(choices.highlight ?? palette.raised),
+            .bg(choices.background === palette.accent ? "#ffffff73" : palette.raised),
         )
         .child(inner),
     );
 }
 
-/** A small pixel button: text or an icon, with a hover state. */
+/**
+ * A pixel drawing (art.js) as elements, each cell `cell` px: `palette` gives its characters their
+ * colors. They're placed from the top left of whatever box they're put in.
+ */
+export const sprite = (rows, palette, cell, mirrored = false) =>
+  runsOf(rows, mirrored).map(([column, row, length, character]) =>
+    div()
+      .absolute()
+      .left(column * cell)
+      .top(row * cell)
+      .w(length * cell)
+      .h(cell)
+      .bg(palette[character]),
+  );
+
+/**
+ * A small pixel button. Under the pointer its outline turns to the ring color and its face steps
+ * up a shade (the theme's own hover color is the shade it already has). `choices.chosen`: the
+ * keyboard is on it, so it wears the ring too.
+ */
 export function button(id, label, onClick, choices = {}) {
   const palette = colors();
-  const width = choices.width ?? Math.ceil(measure(label) + 16);
+  const edge = choices.primary ? accentLine() : palette.border;
   return div()
     .id(id)
+    .role("button")
+    .accessibility_label(label)
     .flex_none()
-    .h(choices.height ?? 24)
-    .w(width)
+    .h(choices.height ?? BUTTON_HEIGHT)
+    .w(choices.width ?? buttonWidth(label))
     .flex()
     .items_center()
     .justify_center()
     .bg(choices.primary ? palette.accent : palette.raised)
     .text_color(choices.primary ? palette.accent_foreground : palette.foreground)
-    .border(1)
-    .border_color(choices.primary ? palette.accent : palette.border)
+    .border(choices.chosen ? 2 : 1)
+    .border_color(choices.chosen ? palette.foreground : edge)
     .cursor_pointer()
     .hover((style) =>
-      style.bg(choices.primary ? palette.accent : palette.hover).border_color(palette.ring),
+      style.bg(choices.primary ? palette.accent : palette.border).border_color(palette.foreground),
     )
     .on_mouse_down("left", (_event, cx) => cx.stop_propagation())
     .on_click((event, cx) => {
