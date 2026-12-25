@@ -88,9 +88,9 @@ macOS pauses the charge to spare the battery, and "Not charging" with a cross wh
 but getting nothing, well below where macOS would pause.
 
 Beside the spaces on the dock is a "+ Space" tile and beside the tabs a "+ Tab" one; right-click any
-tile to rename or close it. The keyboard works in the menus (the arrows and Enter) and when Tompel
-asks before closing something (Left, Right or Tab, then Enter; Escape keeps it), and the tiles,
-meters and buttons have names for a screen reader.
+tile to rename or close it. The keyboard works in the menus and Tompel's notes (the arrows and
+Enter) and when he asks before closing something (Left, Right or Tab, then Enter; Escape keeps it),
+and the tiles, meters and buttons have names for a screen reader.
 
 It works on tall screens as well as wide ones: the dock keeps to one row, the names shorten, and the
 spaces and tabs that don't fit wait behind a "more" tile. The panes follow Herdr's own layout. A tab

@@ -9,6 +9,7 @@ import { div } from "gpui-kit";
 import { props, run, setShared, openOverlay, closeOverlay } from "herdr";
 import { colors, root, panel, measure, accentLine, startTimer } from "./kit.js";
 import { close } from "./closing.js";
+import { neighbor } from "./rows.js";
 
 export function perform(act) {
   if (!act) return;
@@ -39,16 +40,7 @@ export default class Menu {
       perform(item.act);
     };
     const move = (step) => {
-      if (!choosable.length) return;
-      const position = choosable.indexOf(this.at);
-      this.at =
-        choosable[
-          position < 0
-            ? step > 0
-              ? 0
-              : choosable.length - 1
-            : (position + step + choosable.length) % choosable.length
-        ];
+      this.at = neighbor(choosable, this.at, step) ?? -1;
     };
     const wide = ({ label, detail, aside }) =>
       Math.max(measure(label) + (aside ? measure(aside) + 24 : 0), measure(detail));

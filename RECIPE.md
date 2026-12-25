@@ -158,7 +158,9 @@ faces the way he walks. He never does anything to your work on his own.
 - **Notes**: a 460 × 380 window, newest first, under "Today", "Yesterday" or the date, at most 50,
   kept across restarts in Herdr's shared state: "claude in Itrium needed you.", "… finished.", "…
   got to work.", "… left.", "25 minutes of focus done." A note about an agent that's still open ends
-  in "›", and a click goes to it. "Clear" shows only when there are notes.
+  in "›", and a click goes to it. The window takes the keyboard when it opens: Up and Down move
+  between those notes, Enter goes to the outlined one's agent and Escape closes the window. "Clear"
+  shows only when there are notes.
 - **Games**, each in its own frameless window, listed by the dock's Games tile with a line about
   each and your best score, which outlasts a restart: Peat Patrol (find the smoldering peat, dam the
   drains; 316 × 390), Firefly Catch (thirty seconds of a moonlit night, in either theme; the
