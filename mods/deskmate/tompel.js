@@ -50,6 +50,12 @@ const WIDE_ART = 100;
 const WIDE = new Set([...WALK, ...SLEEP, "stretch"]);
 export const artWidth = (pose) => (WIDE.has(pose) ? WIDE_ART : ART);
 
+/**
+ * His sounds, in sounds/<name>.mp3: a meow when an agent has waited long enough, a chirp when the
+ * focus timer rings, and a purr when he's petted.
+ */
+export const SOUNDS = ["meow", "chirp", "purr"];
+
 /** And what he does when he's petted, a different one each time: */
 export const PETS = {
   knead: { frames: ["knead", "knead-right"], period: 420, duration: 2400 },

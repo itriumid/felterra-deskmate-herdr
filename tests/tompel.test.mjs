@@ -13,6 +13,7 @@ import {
   PETS,
   WALK,
   SLEEP,
+  SOUNDS,
   MEOW_AFTER,
   SWAT_AFTER,
 } from "../mods/deskmate/tompel.js";
@@ -214,4 +215,9 @@ test("every frame a move names has been drawn", () => {
       }
     }
   }
+});
+
+test("every sound he makes has a file", () => {
+  for (const name of SOUNDS)
+    assert.ok(existsSync(new URL(`../mods/deskmate/sounds/${name}.mp3`, import.meta.url)), name);
 });

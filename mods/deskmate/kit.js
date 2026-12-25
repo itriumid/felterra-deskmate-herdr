@@ -250,15 +250,9 @@ export function tompelSize() {
   return { small: 57, medium: 76, large: 114 }[options().size] ?? 76;
 }
 
-// Deskmate's own sounds, in sounds/<name>.mp3. Until a sound has a file, it borrows Herdr's
-// attention sound that fits it.
-const SOUNDS = new Set();
-const BORROWED = { meow: "blocked", chirp: "done" };
-
-/** Plays one of Deskmate's sounds if the person wants them. */
+/** Plays one of Tompel's sounds (tompel.js's SOUNDS) if the person wants them. */
 export function sound(name) {
-  if (!options().sounds) return;
-  playSound(SOUNDS.has(name) ? `${ASSETS}/sounds/${name}.mp3` : (BORROWED[name] ?? "done"));
+  if (options().sounds) playSound(`${ASSETS}/sounds/${name}.mp3`);
 }
 
 /** Tompel's notes: what he noticed, newest first, kept across restarts (at most 50). */

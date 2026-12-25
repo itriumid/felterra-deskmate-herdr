@@ -278,6 +278,7 @@ export default class Dock {
         this.lastPet = name;
         this.flash = { move: PETS[name], until: now + PETS[name].duration };
         cx.timer.after(PETS[name].duration + 20, (cx) => cx.notify());
+        if (!quiet()) sound("purr");
       }
       this.petted = pet;
     } else if (this.petted === undefined) this.petted = pet ?? null;
@@ -320,8 +321,8 @@ export default class Dock {
       const duration = Math.max(250, Math.abs(goal - this.x) / WALK_SPEED);
       this.facingRight = goal > this.x;
       this.walkDuration = duration;
-      this.walkUntil = now + duration;
       this.walkFrom = now;
+      this.walkUntil = now + duration;
       this.x = goal;
       // Each step is a drawing of its own, so the dock redraws at every step until he's there.
       this.steps?.cancel?.();
