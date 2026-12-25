@@ -3,8 +3,9 @@
 // you think the peat smolders; uncover all the safe ground to win. Your first dig is always safe.
 
 import { div } from "gpui-kit";
-import { colors, button, onDeep } from "../kit.js";
+import { colors, button, sprite, onDeep } from "../kit.js";
 import { gameFrame } from "./frame.js";
+import { FLAME } from "./art.js";
 
 const COLUMNS = 12;
 const ROWS = 12;
@@ -25,6 +26,7 @@ export default class Peat {
     }));
     this.started = false;
     this.over = null; // "won" | "lost"
+    this.hit = null; // the burning patch that was dug into
   }
 
   plant(safe) {
@@ -63,6 +65,7 @@ export default class Peat {
     if (!this.started) this.plant(index);
     if (cell.peat) {
       this.over = "lost";
+      this.hit = index;
       this.cells.forEach((cell) => cell.peat && (cell.open = true));
       return;
     }
@@ -101,8 +104,20 @@ export default class Peat {
         .flex()
         .items_center()
         .justify_center();
-      if (cell.open && cell.peat)
-        return element.bg(palette.blocked).text_color(onDeep()).child("▲");
+      // Every fire shows once one is dug into; that one fills its patch.
+      if (cell.open && cell.peat) {
+        const hit = index === this.hit;
+        const [ground, flame] = hit
+          ? [palette.blocked, onDeep()]
+          : [palette.canvas, palette.blocked];
+        return element.bg(ground).child(
+          div()
+            .relative()
+            .w(FLAME[0].length * 2)
+            .h(FLAME.length * 2)
+            .children(sprite(FLAME, { "#": flame, i: ground }, 2)),
+        );
+      }
       if (cell.open)
         return element
           .bg(palette.canvas)
