@@ -11,8 +11,9 @@
 
 import { div } from "gpui-kit";
 import { checking } from "herdr";
-import { colors, button, best, keepBest, BIG, onDeep, accentLine } from "../kit.js";
+import { colors, button, best, keepBest, sprite, BIG, accentLine } from "../kit.js";
 import { gameFrame } from "./frame.js";
+import { TIGER, TIGER_HIT, TIGER_COLORS, LANTERN, LANTERN_COLORS, LANTERN_LIT } from "./art.js";
 
 const WIDTH = 340;
 const HEIGHT = 520;
@@ -35,6 +36,7 @@ const WALLS = [
   [WIDTH, 60, WIDTH - 60, 0],
 ];
 const SHRINE = { x: 170, y: 52, width: 60, height: 14 };
+const CELL = 3; // px a cell of the bumpers' drawings takes; each is as wide as its bumper
 const NAME = "TOMPEL";
 const LETTER = 14; // px each letter of his name gets
 
@@ -238,29 +240,23 @@ export default class Machine {
       if (down && (keystroke === "space" || keystroke === "enter")) this.launch(cx);
       cx.notify();
     };
-    const bumpers = BUMPERS.map((bumper, index) =>
-      div()
+    // Hit, the Great Tiger looks more surprised still, and a lantern lights.
+    const bumpers = BUMPERS.map((bumper, index) => {
+      const hit = lit(bumper.kind) && Math.abs((this.flash?.x ?? -1) - bumper.x) < 1;
+      const [rows, tones] =
+        bumper.kind === "tiger"
+          ? [hit ? TIGER_HIT : TIGER, TIGER_COLORS]
+          : [LANTERN, hit ? LANTERN_LIT : LANTERN_COLORS];
+      return div()
         .id(`bumper-${index}`)
         .absolute()
         .left(bumper.x - bumper.radius)
-        .top(bumper.y - bumper.radius)
-        .w(bumper.radius * 2)
-        .h(bumper.radius * 2)
-        .rounded(bumper.radius)
-        .border(3)
-        .border_color(
-          lit(bumper.kind) && Math.abs((this.flash?.x ?? -1) - bumper.x) < 1
-            ? palette.foreground
-            : accentLine(),
-        )
-        .bg(bumper.kind === "tiger" ? palette.ansi3 : palette.ansi1)
-        .flex()
-        .items_center()
-        .justify_center()
-        .text_color(onDeep())
+        .top(bumper.y - Math.round((rows.length * CELL) / 2))
+        .w(rows[0].length * CELL)
+        .h(rows.length * CELL)
         .tooltip(bumper.name)
-        .child(bumper.kind === "tiger" ? "o_O" : ""),
-    );
+        .children(sprite(rows, tones, CELL));
+    });
     // Lit letters fill with the accent (its own text color on it); the rest stay muted text.
     const name = NAME.split("").map((letter, index) => {
       const lit = index < this.letters;
