@@ -23,7 +23,7 @@ const CARD_WIDTH = 72;
 const CARD_HEIGHT = 96;
 const COVERED = 24; // px of a covered card left showing
 const AWNING_CELL = 4;
-const STRIPES = { a: "#c46475", b: "#e6c27a" };
+const STRIPES = { a: "#4f8a85", b: "#e6c27a" }; // not the accent, which marks a card to play
 
 const label = (rank) => FACES[rank]?.[0] ?? String(rank);
 /** "Patch of fish", "7 of bells". */
