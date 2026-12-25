@@ -11,7 +11,7 @@
 
 import { div } from "gpui-kit";
 import { checking } from "herdr";
-import { colors, button, BIG, onDeep, accentLine } from "../kit.js";
+import { colors, button, best, keepBest, BIG, onDeep, accentLine } from "../kit.js";
 import { gameFrame } from "./frame.js";
 
 const WIDTH = 340;
@@ -49,7 +49,6 @@ function closest(pointX, pointY, startX, startY, endX, endY) {
 export default class Machine {
   init(_properties, cx) {
     this.focus = cx.focus_handle();
-    this.best = 0;
     this.newGame();
   }
 
@@ -195,7 +194,7 @@ export default class Machine {
       this.task?.cancel?.();
       if (this.balls <= 0) {
         this.state = "over";
-        this.best = Math.max(this.best, this.score);
+        keepBest("machine", this.score);
       } else this.state = "ready";
     }
   }
@@ -388,7 +387,9 @@ export default class Machine {
               div()
                 .text_color(palette.muted)
                 .child(
-                  this.state === "over" ? `Best: ${this.best}` : "Z and / flip. Space launches.",
+                  this.state === "over"
+                    ? `Best: ${best("machine")}`
+                    : "Z and / flip. Space launches.",
                 ),
             )
             .child(

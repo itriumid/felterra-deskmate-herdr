@@ -4,7 +4,7 @@
 
 import { div } from "gpui-kit";
 import { checking } from "herdr";
-import { colors, button, tompelImage, BIG } from "../kit.js";
+import { colors, button, tompelImage, best, keepBest, BIG } from "../kit.js";
 import { gameFrame } from "./frame.js";
 
 const SKY = ["#3b2f4a", "#4a3554", "#5e3d5e", "#7a4864", "#9c5468", "#c46475", "#f58c9d"];
@@ -20,7 +20,7 @@ const PLAYER_X = 70;
 export default class Hop {
   init(_properties, cx) {
     this.state = "ready";
-    this.best = 0;
+    this.record = false; // the last round beat the best
     this.size = { width: 400, height: 330 };
     this.focus = cx.focus_handle();
     this.reset();
@@ -84,7 +84,7 @@ export default class Hop {
       );
     if (hit) {
       this.state = "over";
-      this.best = Math.max(this.best, this.score);
+      this.record = keepBest("hop", this.score);
       this.task?.cancel?.();
     }
     cx.notify();
@@ -192,9 +192,9 @@ export default class Hop {
             .child(
               div().child(
                 this.state === "over"
-                  ? this.score >= this.best && this.score > 0
+                  ? this.record
                     ? "A new best. The village saw."
-                    : `Best: ${this.best}`
+                    : `Best: ${best("hop")}`
                   : "Click or press Space to hop.",
               ),
             )
@@ -210,7 +210,7 @@ export default class Hop {
       );
     return gameFrame(
       "hop",
-      this.state === "playing" ? `${this.score}` : this.best ? `Best ${this.best}` : "",
+      this.state === "playing" ? `${this.score}` : best("hop") ? `Best ${best("hop")}` : "",
       scene,
     );
   }

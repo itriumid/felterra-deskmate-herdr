@@ -7,7 +7,7 @@
 // Whiskers and the Elder.
 
 import { div } from "gpui-kit";
-import { colors, button, accentLine, BIG } from "../kit.js";
+import { colors, button, accentLine, best, keepBest, BIG } from "../kit.js";
 import { gameFrame } from "./frame.js";
 
 const SUITS = [
@@ -26,7 +26,6 @@ const neighbors = (first, second) =>
 
 export default class Market {
   init() {
-    this.wins = 0;
     this.deal();
   }
 
@@ -57,7 +56,7 @@ export default class Market {
   check() {
     if (this.stalls.every((stall) => !stall.length)) {
       this.over = "won";
-      this.wins++;
+      keepBest("market", best("market") + 1);
     } else if (!this.cart.length && !this.moves()) this.over = "lost";
   }
 
@@ -190,6 +189,6 @@ export default class Market {
               ),
           ),
       );
-    return gameFrame("market", this.wins ? `${this.wins} won` : "", body);
+    return gameFrame("market", best("market") ? `${best("market")} won` : "", body);
   }
 }

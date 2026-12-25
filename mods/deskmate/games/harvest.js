@@ -9,7 +9,7 @@
 
 import { div } from "gpui-kit";
 import { agents, checking } from "herdr";
-import { colors, button, tompelImage, accentLine, BIG } from "../kit.js";
+import { colors, button, tompelImage, accentLine, best, keepBest, BIG } from "../kit.js";
 import { gameFrame } from "./frame.js";
 import {
   GRANARY_X,
@@ -60,7 +60,7 @@ function sprite(kind, frame, facingRight) {
 export default class Harvest {
   init(_properties, cx) {
     this.state = "ready"; // ready | playing | over
-    this.best = 0;
+    this.record = false; // the last round beat the best
     this.size = { width: 500, height: 372 };
     this.focus = cx.focus_handle();
     this.field = null;
@@ -90,7 +90,7 @@ export default class Harvest {
   stop(why) {
     this.state = "over";
     this.why = why;
-    this.best = Math.max(this.best, this.field.score);
+    this.record = keepBest("harvest", this.field.score);
     this.task?.cancel?.();
   }
 
@@ -376,8 +376,8 @@ export default class Harvest {
     const status =
       this.state === "playing"
         ? `${field.score} · wave ${field.wave.number} · ${"•".repeat(field.sacks)}`
-        : this.best
-          ? `Best ${this.best}`
+        : best("harvest")
+          ? `Best ${best("harvest")}`
           : "";
     return gameFrame("harvest", status, scene);
   }
@@ -390,7 +390,7 @@ export default class Harvest {
       ? [
           `Wave ${field.wave.number} · ${field.shooed} shooed · ${Math.round(accuracy(field) * 100)}% right`,
           this.why,
-          field.score >= this.best && field.score > 0 ? "A new best." : `Best: ${this.best}`,
+          this.record ? "A new best." : `Best: ${best("harvest")}`,
         ]
       : [
           "Type the word on a pest to shoo it off.",

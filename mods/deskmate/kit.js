@@ -265,6 +265,15 @@ export const gameItems = () =>
     act: { overlay: gameWindow(game) },
   }));
 
+/** The best score in a game (in Market Day, the days won), kept across restarts. 0 before one. */
+export const best = (game) => shared("deskmate.best")?.[game] ?? 0;
+/** Keeps `score` if it beats the game's best; returns whether it did. */
+export function keepBest(game, score) {
+  if (score <= best(game)) return false;
+  setShared("deskmate.best", { ...shared("deskmate.best"), [game]: score });
+  return true;
+}
+
 /** The focus timer: { ends, minutes } while running, { done: at } once it rings, else null. */
 export const timer = () => shared("deskmate.timer") ?? null;
 export const startTimer = (minutes) =>

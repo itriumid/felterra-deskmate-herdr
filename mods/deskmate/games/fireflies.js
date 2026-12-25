@@ -4,7 +4,7 @@
 
 import { div } from "gpui-kit";
 import { agents, checking } from "herdr";
-import { colors, button, BIG } from "../kit.js";
+import { colors, button, best, keepBest, BIG } from "../kit.js";
 import { gameFrame } from "./frame.js";
 
 const LENGTH = 30_000;
@@ -17,7 +17,6 @@ export default class Fireflies {
     this.state = "ready"; // ready | playing | over
     this.flies = [];
     this.caught = 0;
-    this.best = 0;
     this.size = { width: 400, height: 280 };
   }
 
@@ -44,7 +43,7 @@ export default class Fireflies {
     // The fireflies fly home with the round: left on the field, they'd stay clickable under the
     // results and count past the best score already kept.
     this.flies = [];
-    this.best = Math.max(this.best, this.caught);
+    keepBest("fireflies", this.caught);
     this.task?.cancel?.();
   }
 
@@ -143,8 +142,12 @@ export default class Fireflies {
                 .text_color(palette.muted)
                 .child(this.why ?? "Click the fireflies before they fade."),
             )
-            .when(this.best > 0, (element) =>
-              element.child(div().text_color(palette.muted).child(`Best: ${this.best}`)),
+            .when(best("fireflies") > 0, (element) =>
+              element.child(
+                div()
+                  .text_color(palette.muted)
+                  .child(`Best: ${best("fireflies")}`),
+              ),
             )
             .child(
               button(
